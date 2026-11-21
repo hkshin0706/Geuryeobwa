@@ -1,0 +1,67 @@
+/* 홈 화면: 로고, 프로필 카드, 방 목록, 명예의 전당, 계정 패널 */
+#home.active { position: relative; }
+.home-wrap { max-width: 460px; margin: 0 auto; padding: 40px 16px 60px; }
+
+.logo {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 12vw, 4.5rem);
+  text-align: center;
+  margin: 0;
+  letter-spacing: 2px;
+  color: var(--ink);
+  text-shadow: 4px 4px 0 var(--gold);
+}
+.logo span { color: var(--primary); }
+.tagline { text-align: center; color: var(--muted); margin: 6px 0 24px; }
+.home-actions { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+.sound-btn { position: absolute; top: 20px; right: 16px; z-index: 2; }
+
+/* ---------- 프로필 카드 ---------- */
+.profile-card {
+  position: absolute; top: 16px; left: 16px; z-index: 2;
+  display: flex; align-items: center; gap: 10px;
+  background: var(--card); border: 2px solid var(--ink); border-radius: 16px;
+  padding: 8px 8px 8px 10px; box-shadow: 0 3px 0 var(--ink);
+  max-width: calc(100% - 80px);
+}
+.profile-info { min-width: 0; }
+.profile-label { font-size: .72rem; color: var(--muted); font-weight: 700; }
+.profile-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+
+/* ---------- 프로필 설정 / 방 코드 패널 ---------- */
+.name-row { display: flex; gap: 8px; }
+.name-row input, .code-input {
+  border: 2px solid var(--line); border-radius: 12px; padding: 11px 12px;
+  background: #fffdf9; outline: none; width: 100%; min-width: 0;
+}
+.name-row input:focus, .code-input:focus { border-color: var(--primary); }
+.code-input { text-align: center; text-transform: uppercase; letter-spacing: 8px; font-size: 1.6rem; font-weight: 700; }
+.account-info { background: var(--bg); border: 2px dashed var(--line); border-radius: 12px; padding: 10px 12px; text-align: left; font-size: .9rem; margin-bottom: 4px; }
+.account-info .xp-bar { width: 100%; height: 8px; margin: 6px 0; }
+.logout { margin-top: 10px; color: var(--muted); }
+
+/* ---------- 공개 방 목록 ---------- */
+.room-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.room-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px;
+}
+.room-list .meta { font-size: .85rem; color: var(--muted); }
+.room-list .code { font-weight: 700; letter-spacing: 2px; }
+.room-list .empty { justify-content: center; color: var(--muted); border-style: dashed; }
+
+/* ---------- 명예의 전당 ---------- */
+.leaderboard { list-style: none; padding: 0; margin: 0; counter-reset: rank; }
+.leaderboard li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px dashed var(--line); counter-increment: rank; }
+.leaderboard li::before { content: counter(rank); font-family: var(--font-display); width: 22px; text-align: center; color: var(--muted); }
+.leaderboard li:nth-child(1)::before { content: '🥇'; }
+.leaderboard li:nth-child(2)::before { content: '🥈'; }
+.leaderboard li:nth-child(3)::before { content: '🥉'; }
+.leaderboard .lname { flex: 1; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.leaderboard .lmeta { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.leaderboard .empty { justify-content: center; color: var(--muted); border: none; }
+.leaderboard .empty::before { content: none; }
+
+@media (max-width: 1000px) {
+  .home-wrap { padding-top: 96px; }
+}

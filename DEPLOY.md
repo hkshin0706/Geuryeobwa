@@ -121,7 +121,7 @@ Windows PowerShell에서 (프로젝트 폴더 `C:\CloudComputing`):
 icacls .\my-key.pem /inheritance:r /grant:r "$($env:USERNAME):R"
 
 # node_modules, 키 파일 제외하고 압축 후 업로드
-tar --exclude=node_modules --exclude=*.pem --exclude=.claude --exclude=data -czf app.tgz package.json package-lock.json .env server.js db.js words.js public private deploy
+tar --exclude=node_modules --exclude=*.pem --exclude=.claude --exclude=data -czf app.tgz package.json package-lock.json .env server.js src public private deploy
 scp -i .\my-key.pem app.tgz ubuntu@<탄력적IP>:~
 
 # 접속
@@ -141,7 +141,7 @@ bash deploy/setup.sh
 ### 코드 수정 후 재배포
 
 ```powershell
-tar --exclude=node_modules --exclude=*.pem --exclude=.claude --exclude=data -czf app.tgz package.json package-lock.json .env server.js db.js words.js public private deploy
+tar --exclude=node_modules --exclude=*.pem --exclude=.claude --exclude=data -czf app.tgz package.json package-lock.json .env server.js src public private deploy
 scp -i .\my-key.pem app.tgz ubuntu@<탄력적IP>:~
 ssh -i .\my-key.pem ubuntu@<탄력적IP> "tar -xzf ~/app.tgz -C ~/geuryeobwa && cd ~/geuryeobwa && npm install --omit=dev && pm2 restart geuryeobwa"
 ```

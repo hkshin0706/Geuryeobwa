@@ -1,0 +1,14 @@
+/* 리액션 바, 파티클, 강조 애니메이션 */
+.reactions { display: flex; justify-content: space-around; gap: 4px; padding: 6px 8px; border-top: 2px solid var(--line); }
+.reactions button {
+  border: none; background: transparent; font-size: 1.35rem; cursor: pointer; padding: 4px 6px; border-radius: 10px;
+  transition: transform .1s;
+}
+.reactions button:hover { background: var(--bg2); transform: scale(1.15); }
+.reactions button:active { transform: scale(.9); }
+
+.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+.particle { position: absolute; font-size: 1.6rem; will-change: transform, opacity; user-select: none; }
+
+.pulse { animation: liPulse .5s ease-out; }
+@keyframes liPulse { 30% { transform: scale(1.04); box-shadow: 0 0 0 4px var(--correct-bg); } }

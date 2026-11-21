@@ -1,0 +1,139 @@
+/* 게임 화면: 상단 바, 레이아웃, 플레이어, 캔버스, 오버레이, 채팅, 초대 */
+#game.active { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+/* ---------- 상단 바 ---------- */
+.topbar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px;
+  background: var(--card);
+  border-bottom: 2px solid var(--ink);
+}
+.round-info { font-family: var(--font-display); font-size: 1.1rem; white-space: nowrap; }
+.word-display {
+  flex: 1; text-align: center;
+  font-family: var(--font-display); font-size: 1.6rem; letter-spacing: 6px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.word-display .len { font-size: .9rem; letter-spacing: 0; color: var(--muted); margin-left: 6px; }
+.timer {
+  min-width: 52px; height: 52px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 1.3rem;
+  border: 3px solid var(--ink); background: var(--gold);
+}
+.timer.warn { background: var(--primary); color: #fff; animation: timerPulse .5s infinite alternate; }
+@keyframes timerPulse { to { transform: scale(1.08); } }
+
+/* ---------- 레이아웃 ---------- */
+.game-grid {
+  flex: 1; min-height: 0;
+  display: grid;
+  grid-template-columns: 220px 1fr 300px;
+  gap: 14px; padding: 14px;
+}
+.players, .chat {
+  background: var(--card); border: 2px solid var(--ink); border-radius: var(--radius);
+  overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+}
+
+/* ---------- 플레이어 목록 ---------- */
+#playerList { list-style: none; margin: 0; padding: 8px; overflow-y: auto; }
+#playerList li {
+  position: relative;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 12px; margin-bottom: 6px;
+  border: 2px solid transparent;
+}
+#playerList li.me { border-color: var(--line); }
+#playerList li.guessed { background: var(--correct-bg); }
+#playerList li.drawer { background: var(--hint-bg); }
+#playerList .avatar { width: 36px; height: 36px; }
+#playerList .pinfo { flex: 1; min-width: 0; }
+#playerList .pname { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#playerList .pscore { font-size: .85rem; color: var(--muted); }
+#playerList .rank { font-family: var(--font-display); color: var(--muted); width: 18px; }
+
+/* ---------- 캔버스 ---------- */
+.board { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.canvas-wrap {
+  position: relative; flex: 1; min-height: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+#canvas {
+  background: #fff; border: 2px solid var(--ink); border-radius: var(--radius);
+  max-width: 100%; max-height: 100%; aspect-ratio: 4 / 3;
+  touch-action: none; box-shadow: var(--shadow);
+}
+#canvas.can-draw { cursor: crosshair; }
+#canvas.can-draw.fill-mode { cursor: cell; }
+
+/* ---------- 오버레이 (대기실 / 제시어 선택 / 턴 결과) ---------- */
+.overlay {
+  position: absolute; inset: 0; display: none;
+  align-items: center; justify-content: center; padding: 16px;
+}
+.overlay.show { display: flex; }
+.overlay > div {
+  background: rgba(255, 255, 255, .96);
+  border: 2px solid var(--ink); border-radius: var(--radius);
+  padding: 24px; text-align: center; max-width: 440px; width: 100%;
+  max-height: 100%; overflow-y: auto;
+  box-shadow: var(--shadow);
+  animation: pop .2s ease-out;
+}
+.overlay h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.8rem; margin: 0 0 8px; }
+.overlay p { color: var(--muted); margin: 6px 0 16px; }
+.choices { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.choices .btn { font-size: 1.1rem; }
+.result-list { list-style: none; padding: 0; margin: 12px 0 0; text-align: left; }
+.result-list li { display: flex; justify-content: space-between; padding: 6px 4px; border-bottom: 1px dashed var(--line); }
+.gain { color: var(--correct-ink); font-weight: 700; }
+.answer-big { font-family: var(--font-display); font-size: 2.4rem; color: var(--primary); margin: 4px 0; }
+.lobby-settings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: left; margin-bottom: 14px; }
+.lobby-settings .field { margin: 0; }
+.lobby-settings select { padding: 8px; }
+.custom-word { display: flex; gap: 6px; margin-top: 12px; }
+.custom-word input { flex: 1; min-width: 0; border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; outline: none; }
+.custom-word input:focus { border-color: var(--primary); }
+.xp-result { background: var(--correct-bg); color: var(--correct-ink); border-radius: 12px; padding: 8px 12px; margin: 10px 0; font-weight: 700; }
+.xp-result.up { background: var(--hint-bg); color: var(--hint-ink); animation: pop .3s ease-out; }
+
+/* ---------- 채팅 ---------- */
+#chatLog { list-style: none; margin: 0; padding: 10px; flex: 1; overflow-y: auto; font-size: .95rem; }
+#chatLog li { padding: 5px 8px; border-radius: 8px; margin-bottom: 3px; word-break: break-all; }
+#chatLog li b { margin-right: 6px; }
+#chatLog .system { color: var(--muted); font-size: .85rem; text-align: center; }
+#chatLog .join { color: var(--accent); font-size: .85rem; }
+#chatLog .leave { color: var(--muted); font-size: .85rem; }
+#chatLog .correct { background: var(--correct-bg); color: var(--correct-ink); font-weight: 700; }
+#chatLog .answer { background: var(--bg2); font-weight: 700; text-align: center; }
+#chatLog .hint { background: var(--hint-bg); color: var(--hint-ink); }
+#chatLog .guessed { color: var(--correct-ink); }
+#chatForm { display: flex; gap: 6px; padding: 10px; border-top: 2px solid var(--line); }
+#chatInput { border: 2px solid var(--line); border-radius: 12px; padding: 11px 12px; background: #fffdf9; outline: none; width: 100%; min-width: 0; }
+#chatInput:focus { border-color: var(--primary); }
+
+/* ---------- 초대 ---------- */
+.qr { display: flex; justify-content: center; margin-bottom: 10px; }
+.qr img, .qr canvas { border: 8px solid #fff; border-radius: 8px; }
+.invite-code { font-family: var(--font-display); font-size: 2rem; letter-spacing: 6px; margin: 4px 0 10px; }
+
+/* ---------- 모바일 ---------- */
+@media (max-width: 900px) {
+  #game.active { height: auto; min-height: 100dvh; }
+  .topbar { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  .word-display { order: 5; flex-basis: 100%; font-size: 1.4rem; }
+  .timer { min-width: 44px; height: 44px; font-size: 1.1rem; margin-left: auto; }
+  .game-grid { grid-template-columns: 1fr; padding: 10px; gap: 10px; }
+  .board { order: 1; }
+  .canvas-wrap { flex: none; order: 2; }
+  #canvas { width: 100%; height: auto; }
+  .chat { order: 2; height: 260px; }
+  .players { order: 3; }
+  #playerList { display: flex; flex-wrap: wrap; gap: 6px; }
+  #playerList li { margin: 0; flex: 1 1 140px; }
+  .lobby-settings { grid-template-columns: 1fr; }
+  .overlay > div { padding: 16px; }
+  .overlay h2 { font-size: 1.4rem; }
+  .answer-big { font-size: 1.8rem; }
+}

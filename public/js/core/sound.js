@@ -1,5 +1,5 @@
 /* 효과음: 오디오 파일 없이 Web Audio API로 직접 합성 */
-window.Sound = (() => {
+export const Sound = (() => {
   let ctx = null;
   let muted = false;
   try { muted = localStorage.getItem('muted') === '1'; } catch { /* ignore */ }

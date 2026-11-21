@@ -53,11 +53,42 @@ ADMIN_PASSWORD=원하는비밀번호
 
 ## 프로젝트 구조
 
+기능별로 모듈을 나눴습니다. 새 기능은 해당 폴더에 모듈을 추가하고 진입점(`server.js`, `public/js/main.js`)에서 등록만 하면 됩니다.
+
 ```
-server.js        게임 서버 (방/턴/점수, 계정 API, 관리자 API)
-db.js            SQLite 스키마와 쿼리, 레벨 계산
-words.js         카테고리별 제시어
-public/          클라이언트 (index.html, app.js, sound.js, style.css)
-private/         관리자 대시보드 (인증 후 제공)
-deploy/          EC2 설치 스크립트, Nginx 설정
+server.js                  서버 진입점 (Express + Socket.io 조립만)
+src/
+  config.js                환경변수(.env), 게임/인증 상수
+  utils.js                 공통 유틸 (입력 정리, 셔플 등)
+  db.js                    SQLite 스키마·쿼리, 비밀번호 해시, 레벨 계산
+  game/
+    words.js               카테고리별 제시어
+    rooms.js               방 저장소, 설정 검증, 상태 직렬화
+    engine.js              턴/라운드 진행, 정답 판정, 점수, XP 지급
+  socket/
+    index.js               소켓 인증 + 핸들러 등록
+    lobby.js               방 생성/참가/설정/시작, 제시어 선택
+    drawing.js             그리기 명령 검증·중계, 되돌리기
+    chat.js                채팅(정답 입력), 리액션
+  routes/
+    auth.js                회원가입/로그인/로그아웃/닉네임 API
+    public.js              헬스체크, 명예의 전당, LAN IP
+    admin.js               관리자 페이지·통계 API
+  middleware/              인증(Bearer/Basic), 요청 제한
+  services/system.js       사설 IP, EC2 메타데이터, 리소스 정보
+
+public/
+  index.html               빈 껍데기 (#app, #modals)
+  js/main.js               클라이언트 진입점: 레이아웃 마운트 + 모듈 초기화
+  js/core/                 상태·이벤트 버스, 소켓, API, 모달, DOM, 효과음
+  js/home/                 홈 화면: 프로필, 로그인, 방 목록/생성/참가, 명예의 전당
+  js/game/                 게임 화면: 캔버스, 입력, 툴바, 플레이어, 오버레이,
+                           채팅, 리액션, 이펙트, 갤러리, 초대, 소켓 이벤트
+  css/                     base · components · home · game · toolbar · effects · gallery
+
+private/admin.html         관리자 대시보드 (인증 후 제공)
+deploy/                    EC2 설치 스크립트, Nginx 설정
 ```
+
+클라이언트 모듈끼리는 `core/store.js`의 이벤트 버스(`on` / `emit`)로 통신합니다.
+예: 서버에서 방 상태가 오면 `gameEvents.js`가 `emit('render')` → 플레이어 목록·오버레이·툴바·타이머가 각자 다시 그림.

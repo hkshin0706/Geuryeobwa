@@ -3,8 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
+const { DB_PATH, AUTH } = require('./config');
 
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'game.db');
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 const db = new DatabaseSync(DB_PATH);
 
@@ -37,7 +37,7 @@ db.exec(`
   );
 `);
 
-const SESSION_DAYS = 30;
+const { SESSION_DAYS } = AUTH;
 
 // ---------- 레벨 ----------
 // 레벨 n 에 필요한 누적 XP = 100 * (n-1)^2  → 1:0, 2:100, 3:400, 4:900, 5:1600 ...
