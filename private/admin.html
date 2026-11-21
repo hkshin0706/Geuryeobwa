@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>그려봐! 관리자</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛠️</text></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#fff7ec; --card:#fff; --ink:#2b2118; --muted:#8a7a6a; --line:#f0dcc2; --primary:#ff6b4a; --ok:#1f8a4c; --gold:#ffb627; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:'Noto Sans KR',system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+    header { display:flex; align-items:center; gap:12px; padding:14px 20px; background:var(--card); border-bottom:2px solid var(--ink); flex-wrap:wrap; }
+    h1 { font-family:'Jua',sans-serif; font-weight:400; margin:0; font-size:1.6rem; }
+    h1 span { color:var(--primary); }
+    .live { display:flex; align-items:center; gap:6px; font-size:.85rem; color:var(--muted); margin-left:auto; }
+    .dot { width:10px; height:10px; border-radius:50%; background:var(--ok); animation:blink 1.2s infinite; }
+    .dot.off { background:#c00; animation:none; }
+    @keyframes blink { 50% { opacity:.3; } }
+    main { padding:20px; max-width:1200px; margin:0 auto; display:grid; gap:16px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+    .kpi, .card { background:var(--card); border:2px solid var(--ink); border-radius:16px; padding:14px 16px; box-shadow:0 3px 0 var(--ink); }
+    .kpi .label { font-size:.8rem; color:var(--muted); font-weight:700; }
+    .kpi .value { font-family:'Jua',sans-serif; font-size:2rem; margin-top:4px; }
+    .kpi .sub { font-size:.8rem; color:var(--muted); }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .card h2 { font-family:'Jua',sans-serif; font-weight:400; font-size:1.2rem; margin:0 0 10px; }
+    table { width:100%; border-collapse:collapse; font-size:.9rem; }
+    th, td { text-align:left; padding:7px 6px; border-bottom:1px dashed var(--line); vertical-align:top; }
+    th { color:var(--muted); font-size:.8rem; }
+    .bar { height:10px; background:var(--line); border-radius:99px; overflow:hidden; margin-top:6px; }
+    .bar i { display:block; width:0; height:100%; background:var(--primary); border-radius:99px; transition:width .4s; }
+    .tag { display:inline-block; font-size:.72rem; padding:1px 7px; border-radius:99px; background:var(--line); margin:1px 2px; }
+    .tag.play { background:#fff4d6; color:#a26b00; }
+    .tag.ec2 { background:#ff9900; color:#fff; font-weight:700; }
+    .muted { color:var(--muted); }
+    .kv td:first-child { color:var(--muted); width:40%; }
+    .empty { color:var(--muted); text-align:center; padding:16px; }
+    @media (max-width:800px) { .grid2 { grid-template-columns:1fr; } main { padding:12px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>그려봐<span>!</span> 관리자</h1>
+    <span id="envTag"></span>
+    <div class="live"><span id="dot" class="dot"></span><span id="updated">연결 중...</span></div>
+  </header>
+  <main>
+    <section class="kpis">
+      <div class="kpi"><div class="label">실시간 접속</div><div class="value" id="kConn">-</div><div class="sub">WebSocket 연결 수</div></div>
+      <div class="kpi"><div class="label">열린 방</div><div class="value" id="kRooms">-</div><div class="sub" id="kPlayers">-</div></div>
+      <div class="kpi"><div class="label">가입 회원</div><div class="value" id="kUsers">-</div><div class="sub">SQLite users</div></div>
+      <div class="kpi"><div class="label">완료된 게임</div><div class="value" id="kGames">-</div><div class="sub" id="kToday">-</div></div>
+      <div class="kpi"><div class="label">서버 가동 시간</div><div class="value" id="kUptime">-</div><div class="sub" id="kStarted">-</div></div>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>🖥️ 서버 / 인프라</h2>
+        <table class="kv" id="serverInfo"></table>
+      </div>
+      <div class="card">
+        <h2>📈 리소스</h2>
+        <div><b>시스템 메모리</b> <span class="muted" id="memText"></span><div class="bar"><i id="memBar"></i></div></div>
+        <div style="margin-top:14px"><b>CPU 부하 (1분 평균)</b> <span class="muted" id="cpuText"></span><div class="bar"><i id="cpuBar"></i></div></div>
+        <div style="margin-top:14px"><b>Node 프로세스 메모리</b> <span class="muted" id="rssText"></span></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>🎮 실시간 방 현황</h2>
+      <table>
+        <thead><tr><th>코드</th><th>상태</th><th>라운드</th><th>주제</th><th>플레이어</th></tr></thead>
+        <tbody id="roomRows"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>🏁 최근 게임 기록</h2>
+      <table>
+        <thead><tr><th>시간</th><th>방</th><th>인원</th><th>라운드</th><th>우승</th></tr></thead>
+        <tbody id="gameRows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const mb = (b) => `${(b / 1024 / 1024).toFixed(0)} MB`;
+    const dur = (s) => { s = Math.floor(s); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}일 ${h}시간` : h ? `${h}시간 ${m}분` : `${m}분 ${s % 60}초`; };
+    const time = (t) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const STATE = { lobby: '대기중', choosing: '단어 선택', drawing: '그리는 중', roundEnd: '턴 결과' };
+
+    async function refresh() {
+      try {
+        const r = await fetch('/api/admin/stats', { cache: 'no-store' });
+        if (!r.ok) throw new Error(r.status);
+        render(await r.json());
+        $('dot').classList.remove('off');
+        $('updated').textContent = `실시간 · ${new Date().toLocaleTimeString('ko-KR')}`;
+      } catch (e) {
+        $('dot').classList.add('off');
+        $('updated').textContent = '연결 끊김';
+      }
+    }
+
+    function render({ server: s, live, db }) {
+      $('kConn').textContent = live.connections;
+      $('kRooms').textContent = live.rooms;
+      $('kPlayers').textContent = `플레이어 ${live.players}명`;
+      $('kUsers').textContent = db.users;
+      $('kGames').textContent = db.games;
+      $('kToday').textContent = `오늘 ${db.gamesToday}판`;
+      $('kUptime').textContent = dur(s.uptime);
+      $('kStarted').textContent = `시작: ${time(s.startedAt)}`;
+      $('envTag').innerHTML = s.ec2 ? '<span class="tag ec2">AWS EC2</span>' : '<span class="tag">로컬 실행</span>';
+
+      const rows = [
+        ['호스트명', s.hostname],
+        ['OS', s.platform],
+        ['Node.js', s.node],
+        ['CPU 코어', s.cpus],
+        ['사설 IP', s.ips.map((i) => `${i.address} <span class="muted">(${esc(i.name)})</span>`).join('<br>') || '-'],
+      ];
+      if (s.ec2) {
+        rows.push(['인스턴스 ID', s.ec2.instanceId], ['인스턴스 유형', s.ec2.instanceType], ['가용 영역', s.ec2.az],
+          ['VPC 내부 IP', s.ec2.localIp], ['퍼블릭 IP', s.ec2.publicIp || '-']);
+      }
+      $('serverInfo').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${typeof v === 'string' && v.includes('<') ? v : esc(v)}</td></tr>`).join('');
+
+      const used = s.memTotal - s.memFree;
+      $('memText').textContent = `${mb(used)} / ${mb(s.memTotal)}`;
+      $('memBar').style.width = `${(used / s.memTotal) * 100}%`;
+      const load = s.loadavg[0];
+      $('cpuText').textContent = s.platform.startsWith('Windows') ? '(Windows에서는 측정 불가)' : `${load.toFixed(2)} / ${s.cpus}코어`;
+      $('cpuBar').style.width = `${Math.min(100, (load / s.cpus) * 100)}%`;
+      $('rssText').textContent = `RSS ${mb(s.rss)} · Heap ${mb(s.heapUsed)}`;
+
+      $('roomRows').innerHTML = live.roomList.length ? live.roomList.map((r) => `
+        <tr>
+          <td><b>${esc(r.code)}</b> ${r.isPublic ? '' : '<span class="tag">비공개</span>'}</td>
+          <td><span class="tag ${r.state === 'lobby' ? '' : 'play'}">${STATE[r.state] || r.state}</span></td>
+          <td>${r.state === 'lobby' ? '-' : `${r.round}/${r.totalRounds}`}</td>
+          <td>${esc(r.category)}</td>
+          <td>${r.players.map((p) => `<span class="tag">${p.host ? '👑' : ''}${p.drawer ? '✏️' : ''}${esc(p.name)}${p.member ? ' ⭐' : ''} · ${p.score}</span>`).join('')}</td>
+        </tr>`).join('') : '<tr><td colspan="5" class="empty">열린 방이 없습니다</td></tr>';
+
+      $('gameRows').innerHTML = db.recentGames.length ? db.recentGames.map((g) => `
+        <tr><td>${time(g.played_at)}</td><td>${esc(g.room_code)}</td><td>${g.player_count}명</td><td>${g.rounds}</td><td>🏆 ${esc(g.winner)}</td></tr>`).join('')
+        : '<tr><td colspan="5" class="empty">아직 기록이 없습니다</td></tr>';
+    }
+
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>
