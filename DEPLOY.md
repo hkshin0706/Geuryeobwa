@@ -86,6 +86,34 @@ EC2 → 탄력적 IP → **할당** → 작업 → **연결** → 인스턴스 `
 
 ## 8. 코드 업로드 & 실행
 
+### 방법 A — GitHub에서 받기 (추천)
+
+비공개 저장소면 EC2에서 clone할 때 GitHub 인증이 필요합니다. GitHub → Settings → Developer settings → **Fine-grained token** (해당 저장소 Contents: Read-only)을 만들어 비밀번호 대신 입력하세요.
+
+```powershell
+# 키 파일 권한 정리 (최초 1회)
+icacls .\my-key.pem /inheritance:r /grant:r "$($env:USERNAME):R"
+# .env 는 git에 없으므로 따로 업로드
+scp -i .\my-key.pem .env ubuntu@<탄력적IP>:~/geuryeobwa.env
+ssh -i .\my-key.pem ubuntu@<탄력적IP>
+```
+
+EC2 안에서:
+
+```bash
+git clone https://github.com/<내아이디>/geuryeobwa.git ~/geuryeobwa
+mv ~/geuryeobwa.env ~/geuryeobwa/.env
+cd ~/geuryeobwa && bash deploy/setup.sh
+```
+
+수정 후 재배포 (PC에서 `git push` 한 뒤):
+
+```bash
+ssh -i .\my-key.pem ubuntu@<탄력적IP> "cd ~/geuryeobwa && git pull && npm install --omit=dev && pm2 restart geuryeobwa"
+```
+
+### 방법 B — 압축해서 직접 올리기
+
 Windows PowerShell에서 (프로젝트 폴더 `C:\CloudComputing`):
 
 ```powershell
