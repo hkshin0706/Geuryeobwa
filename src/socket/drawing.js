@@ -50,6 +50,7 @@ module.exports = function registerDrawing({ io, socket, ctx }) {
     const room = drawingRoom();
     if (!room) return;
     room.ops = [];
+    if (room.ai) room.ai.image = null; // 전체 지우기는 AI 배경도 지움 (사용 횟수는 그대로)
     io.to(room.code).emit('clear');
   });
 };

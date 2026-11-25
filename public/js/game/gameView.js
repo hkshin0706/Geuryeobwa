@@ -8,7 +8,7 @@ export const gameTemplate = `
   <section id="game" class="screen">
     <header class="topbar">
       <button id="leaveBtn" class="btn small ghost">← 나가기</button>
-      <div class="round-info"><span id="roundLabel">대기실</span></div>
+      <div class="round-info"><span id="roundLabel">대기실</span><span id="topicChip" class="topic-chip hidden"></span></div>
       <div id="wordDisplay" class="word-display"></div>
       <div id="timer" class="timer hidden">--</div>
       ${soundButtonHTML()}

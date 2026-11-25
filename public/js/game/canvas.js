@@ -8,9 +8,78 @@ let canvas, ctx;
 export const W = 800, H = 600;
 export const getCanvas = () => canvas;
 
+let ops = [];        // 지금 캔버스에 그려진 명령 (AI 배경 위에 다시 그릴 때 사용)
+let bg = null;       // ✨ AI 보충 그림 (배경)
+let morphing = null; // 전환 연출 중이면 { raf }
+const MORPH_MS = 3000;
+
+/** 흰 바탕 (+ AI 배경) */
 export function clearCanvas() {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
+  if (bg) ctx.drawImage(bg, 0, 0, W, H);
+}
+
+function redraw() {
+  clearCanvas();
+  ops.forEach(drawOp);
+}
+
+function resetBoard() {
+  stopMorph();
+  bg = null;
+  ops = [];
+  clearCanvas();
+}
+
+/** 내가 그린 명령: 바로 그리고 기록 */
+export function addOp(op) {
+  ops.push(op);
+  if (!morphing) drawOp(op);
+}
+
+export const isMorphing = () => !!morphing;
+
+function stopMorph() {
+  if (!morphing) return;
+  cancelAnimationFrame(morphing.raf);
+  morphing = null;
+  ctx.filter = 'none';
+  ctx.globalAlpha = 1;
+}
+
+const loadImage = (src) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
+
+/** ✨ AI 그림 도착: 지금 그림 → (AI 배경 + 요청 이후 그린 선) 으로 블러가 걷히며 바뀜 */
+async function applyAiImage({ image, ops: rest }) {
+  const img = await loadImage(image);
+  stopMorph();
+  const before = document.createElement('canvas');
+  before.width = W; before.height = H;
+  before.getContext('2d').drawImage(canvas, 0, 0);
+
+  bg = img;
+  ops = rest;
+  redraw();
+  if (document.hidden) return;
+  const after = document.createElement('canvas');
+  after.width = W; after.height = H;
+  after.getContext('2d').drawImage(canvas, 0, 0);
+
+  const start = performance.now();
+  const frame = (now) => {
+    const t = Math.min(1, (now - start) / MORPH_MS);
+    const e = t * t * (3 - 2 * t);
+    ctx.drawImage(before, 0, 0);
+    ctx.filter = `blur(${(1 - e) * 14}px)`;
+    ctx.globalAlpha = e;
+    ctx.drawImage(after, 0, 0);
+    ctx.filter = 'none';
+    ctx.globalAlpha = 1;
+    if (t < 1) morphing.raf = requestAnimationFrame(frame);
+    else { morphing = null; redraw(); emitCleared(); }
+  };
+  morphing = { raf: requestAnimationFrame(frame) };
 }
 
 function drawSeg(op) {
@@ -79,18 +148,31 @@ export function colorAt(x, y) {
 
 export const snapshot = () => ctx.getImageData(0, 0, W, H);
 export const restore = (img) => ctx.putImageData(img, 0, 0);
-export const toImage = () => canvas.toDataURL('image/png');
+/** 캔버스를 PNG data URL 로 (w, h 를 주면 그 크기로 축소) */
+export function toImage(w, h) {
+  if (!w) return canvas.toDataURL('image/png');
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(canvas, 0, 0, w, h);
+  return c.toDataURL('image/png');
+}
+
+/** 내 그림 보관함 업로드용 JPEG (용량 작게) */
+export const toJpeg = (quality = 0.85) => canvas.toDataURL('image/jpeg', quality);
 
 export function initCanvas() {
   canvas = $('canvas');
   ctx = canvas.getContext('2d', { willReadFrequently: true });
   clearCanvas();
 
-  socket.on('draw', drawOp);
-  socket.on('clear', () => { clearCanvas(); emitCleared(); });
-  socket.on('replay', (ops) => { clearCanvas(); ops.forEach(drawOp); });
-  on('joined', clearCanvas);
-  on('gameEnded', clearCanvas);
+  socket.on('draw', addOp);
+  socket.on('clear', () => { resetBoard(); emitCleared(); });
+  socket.on('replay', (list) => { stopMorph(); ops = list; redraw(); });
+  // 중간 입장: AI 배경 (replay 보다 늦게 로드될 수 있어 로드 후 다시 그림)
+  socket.on('aiBackground', async (src) => { bg = await loadImage(src); redraw(); });
+  socket.on('aiImage', (data) => applyAiImage(data).catch(() => {}));
+  on('joined', resetBoard);
+  on('gameEnded', resetBoard);
 }
 
 // 그리던 도중(도형 미리보기 등) 캔버스가 지워지면 입력 상태도 초기화해야 함

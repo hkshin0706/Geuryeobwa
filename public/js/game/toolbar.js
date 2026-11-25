@@ -32,23 +32,24 @@ const html = `
       ${COLORS.map((c) => `<button class="swatch" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}
     </div>
     <div class="sizes" id="sizes">
-      ${SIZES.map((s) => `<button class="size" data-size="${s}" aria-label="굵기 ${s}"><i style="width:${Math.min(22, s)}px;height:${Math.min(22, s)}px"></i></button>`).join('')}
+      ${SIZES.map((s) => `<button class="size" data-size="${s}" aria-label="굵기 ${s}" title="굵기 ([ / ] 로 조절)"><i style="width:${Math.min(22, s)}px;height:${Math.min(22, s)}px"></i></button>`).join('')}
     </div>
     <div class="tools">
-      <button class="tool" data-tool="pen" title="펜">✏️</button>
-      <button class="tool" data-tool="fill" title="페인트 (채우기)">🪣</button>
-      <button class="tool" data-tool="pick" title="스포이드 (색 추출)">💧</button>
+      <button class="tool" data-tool="pen" title="펜 (B)">✏️</button>
+      <button class="tool" data-tool="fill" title="페인트 채우기 (G)">🪣</button>
+      <button class="tool" data-tool="pick" title="스포이드 색 추출 (I)">💧</button>
       <div class="popover-anchor">
-        <button id="shapeBtn" class="tool" title="도형" aria-haspopup="true" aria-expanded="false">
+        <button id="shapeBtn" class="tool" title="도형 (U) · Shift+드래그: 정사각형/정원/수평·수직선" aria-haspopup="true" aria-expanded="false">
           <span id="shapeIcon">▭</span><small class="caret-mark">▴</small>
         </button>
         <div id="shapePopover" class="popover hidden" role="menu">
           ${SHAPES.map((s) => `<button class="tool" data-shape="${s.k}" title="${s.title}">${s.icon}</button>`).join('')}
         </div>
       </div>
-      <button class="tool" data-tool="eraser" title="지우개">🧽</button>
-      <button class="tool" data-action="undo" title="되돌리기">↩️</button>
+      <button class="tool" data-tool="eraser" title="지우개 (E)">🧽</button>
+      <button class="tool" data-action="undo" title="되돌리기 (Ctrl+Z)">↩️</button>
       <button class="tool" data-action="clear" title="전체 지우기">🗑️</button>
+      <div id="aiSlot" class="popover-anchor"></div>
     </div>
   </div>`;
 
@@ -84,6 +85,29 @@ function refresh() {
   $('canvas').classList.toggle('fill-mode', tool === 'fill' || tool === 'pick');
 }
 
+// ---------- 단축키 (내 차례일 때만, 입력칸에 타이핑 중이면 무시) ----------
+const TOOL_KEYS = { b: 'pen', e: 'eraser', g: 'fill', i: 'pick', u: 'shape' };
+
+function onShortcut(e) {
+  if (!canDraw() || e.altKey) return;
+  const t = e.target;
+  if (t.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+  if (document.querySelector('.modal:not(.hidden)')) return;
+  const key = e.key.toLowerCase();
+
+  if ((e.ctrlKey || e.metaKey) && key === 'z' && !e.shiftKey) { // 되돌리기
+    e.preventDefault();
+    socket.emit('undo');
+    return;
+  }
+  if (e.ctrlKey || e.metaKey) return;
+  if (TOOL_KEYS[key]) { e.preventDefault(); setTool(TOOL_KEYS[key]); return; }
+  if (key === '[' || key === ']') { // 굵기 한 단계 작게/크게
+    const i = SIZES.indexOf(tools.size) + (key === ']' ? 1 : -1);
+    if (SIZES[i]) { tools.size = SIZES[i]; refresh(); }
+  }
+}
+
 function closePopover() {
   $('shapePopover').classList.add('hidden');
   $('shapeBtn').setAttribute('aria-expanded', 'false');
@@ -115,6 +139,7 @@ export function initToolbar() {
   });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.popover-anchor')) closePopover(); });
   on('escape', closePopover);
+  document.addEventListener('keydown', onShortcut);
 
   // 내가 그리는 차례일 때만 툴바 표시
   on('render', () => {

@@ -14,6 +14,12 @@ function renderLabels() {
     ? '대기실'
     : `라운드 ${s.round}/${s.totalRounds} · 턴 ${Math.min(s.turn, s.turnsInRound)}/${s.turnsInRound}`;
 
+  // 주제: 대기실/제시어 고르는 중엔 방 설정, 그리는 중엔 실제 제시어의 주제
+  const chip = $('topicChip');
+  chip.classList.toggle('hidden', !s.topic);
+  chip.textContent = s.topic === '직접 지정' ? '✍️ 직접 지정' : `🏷️ ${s.topic}`;
+  chip.title = s.state === 'drawing' || s.state === 'roundEnd' ? '이번 제시어의 주제' : '방 주제 설정';
+
   const wd = $('wordDisplay');
   if (s.state !== 'drawing' && s.state !== 'roundEnd') { wd.textContent = ''; return; }
   if (s.word) {
@@ -33,6 +39,13 @@ function startTimer() {
   const tick = () => {
     const room = store.room;
     if (!room) return clearInterval(timerHandle);
+    if (room.pausedLeft != null) { // ✨ AI 생성 중: 시간 멈춤
+      el.textContent = `⏸ ${Math.ceil(room.pausedLeft / 1000)}`;
+      el.classList.remove('warn');
+      el.title = 'AI가 그림을 만드는 동안 시간이 멈춰요';
+      return;
+    }
+    el.title = '';
     const left = Math.max(0, Math.ceil((room.endsAt - (Date.now() + store.clockOffset)) / 1000));
     el.textContent = left;
     el.classList.toggle('warn', room.state === 'drawing' && left <= 10);

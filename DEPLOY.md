@@ -155,6 +155,76 @@ ssh -i .\my-key.pem ubuntu@<탄력적IP> "tar -xzf ~/app.tgz -C ~/geuryeobwa && 
 - 회원/게임 기록 DB: `~/geuryeobwa/data/game.db` (SQLite). 재배포해도 `data/`는 덮어쓰지 않으므로 기록이 유지됩니다.
 - 백업: `scp -i .\my-key.pem ubuntu@<탄력적IP>:~/geuryeobwa/data/game.db .`
 
+## 내 그림 보관함 (Amazon S3)
+
+로그인한 출제자의 그림을 턴이 끝날 때 S3 에 저장, 계정당 **최근 10장** 유지 (오래된 건 S3·DB 에서 같이 삭제). 프로필 카드 🖼️ 버튼으로 보기.
+
+- 파일: S3 `drawings/{계정ID}/{시각}.jpg` / 정보(제시어, AI 사용 여부, 파일 위치): SQLite `drawings` 표
+- 버킷은 **비공개**. 볼 때만 서버가 10분짜리 임시 주소(presigned URL)를 만들어 줌
+- `.env` 에 `S3_BUCKET` 이 없으면 로컬 `data/drawings/` 폴더에 저장 (개발용)
+
+1. S3 콘솔 → **버킷 만들기**: 리전 **아시아 태평양(서울) ap-northeast-2**, 이름 예 `geuryeobwa-drawings-1234` (전 세계에서 유일해야 함), **모든 퍼블릭 액세스 차단: 켬** (기본값 그대로)
+2. `.env` 에 추가:
+   ```
+   S3_BUCKET=geuryeobwa-drawings-1234
+   S3_REGION=ap-northeast-2
+   ```
+3. IAM 정책(아래 AI 정책과 같은 사용자/역할)에 Statement 추가 — 버킷 이름만 바꾸기:
+   ```json
+   {
+     "Effect": "Allow",
+     "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+     "Resource": "arn:aws:s3:::geuryeobwa-drawings-1234/drawings/*"
+   }
+   ```
+4. 서버 시작 로그에 `그림 저장소: S3 s3://...` 가 나오면 성공
+
+비용: 사람당 10장 × 약 100KB → 사실상 0원. 과제 끝나면 버킷 비우고 삭제.
+
+## AI 그리기 (AWS Bedrock)
+
+### ✨ AI로 보충하기 (게임 기능)
+
+- 출제자가 그리다가 ✨ 버튼 → 짧은 설명 입력 → 지금 캔버스 + 설명을 **Stability AI Control Sketch** (`us.stability.stable-image-control-sketch-v1:0`, us-west-2) 로 보내 완성 그림으로 바꿈. 맞히는 사람 화면은 3초간 블러가 걷히며 전환
+- 규칙: **턴당 1회**, 사용한 턴은 출제자 점수 정답자당 +25 → **+10**, 설명에 정답이 있으면 AI 심판(Nova Micro)이 반려 (반려·실패는 과금 없음)
+- 속도/비용: 약 15초, **장당 $0.07**. 하루 한도 `AI_DAILY_IMAGE_LIMIT` (기본 5장 = 최대 $0.35/일)
+- 최초 1회 **AWS Marketplace 구독** 필요 (Stability AI Image Services, 구독료 없음·사용량 과금). 이미 구독함 (2026-11-25)
+- 테스트 페이지: `/lab/ai-sketch.html`
+
+### (참고) AI 그리기 실험실
+
+- **그림: SVG 모드** — 텍스트 모델 **Amazon Nova 2 Lite** (`us.amazon.nova-2-lite-v1:0`) 가 SVG 벡터 그림을 직접 그림 (4~5초)
+  - 이미지 모델은 사용 불가: Nova Canvas 는 2026-09-30 EOL, Stability AI 모델(Core/Ultra/SD3.5)은 제공사가 Legacy 로 지정해 신규 계정 호출 불가 (2026-11 확인)
+  - 모델 비교(Micro/Lite/Pro/2 Lite) 결과 Nova 2 Lite 가 SVG 품질이 가장 좋았음. Premier 는 EOL
+- **AI 심판**(번역 + 정답 노출 판정): **Amazon Nova Micro** (`us.amazon.nova-micro-v1:0`)
+  - AI 는 정답의 이름 목록만 제공, 반려 판정은 서버가 직접(설명에 그 이름/로마자 표기가 있는지 검사)
+- 모델은 `.env` 의 `BEDROCK_SVG_MODEL`, `BEDROCK_TEXT_MODEL` 로 변경 가능. 이미지 모델이 다시 열리면 `AI_DRAW_MODE=image`
+- 하루 생성 한도: `AI_DAILY_IMAGE_LIMIT` (기본 5)
+
+최소 권한 IAM 정책 (로컬 테스트용 IAM 사용자 / EC2 IAM 역할 공통):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "bedrock:InvokeModel",
+    "Resource": [
+      "arn:aws:bedrock:*::foundation-model/amazon.nova-*",
+      "arn:aws:bedrock:*:*:inference-profile/us.amazon.nova-*",
+      "arn:aws:bedrock:*::foundation-model/stability.*",
+      "arn:aws:bedrock:*:*:inference-profile/us.stability.*"
+    ]
+  }]
+}
+```
+
+> Marketplace 구독은 계정 단위라 이미 끝났으므로 EC2 역할에는 `aws-marketplace:*` 권한이 필요 없음.
+
+- 로컬: `.env` 에 `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (git 에 안 올라감)
+- **EC2: 키를 쓰지 말고** 위 정책(+ S3 Statement)을 가진 IAM 역할을 인스턴스에 연결 (배포 전 `.env` 에서 AWS 키 두 줄 삭제, `S3_BUCKET` 은 그대로)
+- 테스트 페이지: `/lab/ai-draw.html`
+
 ## 9. (선택) 도메인 + HTTPS
 
 1. 무료/저가 도메인 구입 후 A 레코드 → 탄력적 IP

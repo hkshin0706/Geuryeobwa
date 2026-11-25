@@ -6,7 +6,9 @@ import { emit } from './store.js';
 export const registerModal = (html) => mount('modals', html);
 
 export function openModal(id, focusId) {
-  $(id).classList.remove('hidden');
+  const el = $(id);
+  el.parentElement.appendChild(el); // 맨 뒤로 옮겨서 이미 열린 모달(예: 그림 목록) 위에 뜨게
+  el.classList.remove('hidden');
   if (focusId) setTimeout(() => { $(focusId).focus(); $(focusId).select?.(); }, 30);
 }
 export const closeModal = (id) => $(id).classList.add('hidden');
@@ -19,7 +21,8 @@ export function initModals() {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    document.querySelectorAll('.modal:not(.hidden)').forEach((m) => closeModal(m.id));
+    const open = document.querySelectorAll('.modal:not(.hidden)');
+    if (open.length) closeModal(open[open.length - 1].id); // 맨 위 모달만 닫기
     emit('escape');
   });
 }

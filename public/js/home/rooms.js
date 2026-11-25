@@ -3,8 +3,8 @@ import { $, esc, mount, toast } from '../core/dom.js';
 import { myName } from '../core/store.js';
 import { socket } from '../core/socket.js';
 import { registerModal, openModal, closeModal } from '../core/modal.js';
-
-const CATEGORIES = ['전체', '일반', '동물', '음식', '클라우드'];
+import { timeSliderHTML } from '../core/timeSlider.js';
+import { CATEGORIES } from '../core/topics.js';
 
 const listHTML = `
   <div class="card">
@@ -29,7 +29,7 @@ const createModalHTML = `
         <select id="setRounds">${[1, 2, 3, 5].map((n) => `<option value="${n}" ${n === 2 ? 'selected' : ''}>${n}라운드</option>`).join('')}</select>
       </label>
       <label class="field"><span>제한시간</span>
-        <select id="setTime">${[30, 60, 80, 100].map((n) => `<option value="${n}" ${n === 80 ? 'selected' : ''}>${n}초</option>`).join('')}</select>
+        ${timeSliderHTML('id="setTime"')}
       </label>
       <label class="field"><span>주제</span>
         <select id="setCategory">${CATEGORIES.map((c) => `<option>${c}</option>`).join('')}</select>

@@ -96,6 +96,12 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- 팝오버 (꼬리 달린 말풍선 메뉴) ---------- */
+/* 제한시간 슬라이더 */
+/* 값(예: 2분)은 라벨 줄 오른쪽에 띄우고 막대는 칸 전체 너비로 */
+.time-slider { position: relative; display: block; padding: 8px 0; }
+.time-slider input[type="range"] { display: block; width: 100%; margin: 0; padding: 0; accent-color: var(--primary); cursor: pointer; }
+.time-slider output { position: absolute; right: 0; bottom: 100%; font-weight: 700; font-size: .9rem; color: var(--primary); }
+
 .popover-anchor { position: relative; }
 .popover {
   position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%);

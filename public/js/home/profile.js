@@ -15,6 +15,7 @@ const cardHTML = `
       <div id="profileName" class="profile-name"></div>
       <div id="profileXp" class="xp-bar hidden"><i></i></div>
     </div>
+    <button id="myDrawingsBtn" class="icon-btn hidden" title="내 그림 보관함" aria-label="내 그림 보관함">🖼️</button>
     <button id="profileSettingsBtn" class="icon-btn" title="프로필 설정" aria-label="프로필 설정">⚙️</button>
     <button id="loginBtn" class="btn small">로그인</button>
   </div>`;
@@ -47,6 +48,7 @@ function renderCard() {
   $('profileAvatar').textContent = [...name][0] || '?';
   $('profileAvatar').style.background = colorFor(name);
   $('loginBtn').classList.toggle('hidden', !!account);
+  $('myDrawingsBtn').classList.toggle('hidden', !account);
   $('profileXp').classList.toggle('hidden', !account);
   if (account) {
     $('profileLabel').innerHTML = `<span class="lv">Lv.${account.level}</span>@${esc(account.username)}`;
@@ -114,6 +116,7 @@ export function initProfile() {
   $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveName(); });
   $('logoutBtn').onclick = logout;
   $('loginBtn').onclick = () => emit('openAuth');
+  $('myDrawingsBtn').onclick = () => emit('openMyDrawings');
 
   on('account', renderCard);
   renderCard();

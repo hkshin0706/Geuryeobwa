@@ -21,7 +21,11 @@ function makeCode() {
 function sanitizeSettings(s = {}, base = {}) {
   const out = { ...base };
   if (s.rounds !== undefined) out.rounds = clamp(parseInt(s.rounds, 10) || GAME.ROUNDS.default, GAME.ROUNDS.min, GAME.ROUNDS.max);
-  if (GAME.DRAW_TIMES.includes(parseInt(s.drawTime, 10))) out.drawTime = parseInt(s.drawTime, 10);
+  const t = parseInt(s.drawTime, 10);
+  if (Number.isFinite(t)) { // 슬라이더 값: 범위 안으로 + 10초 단위
+    const { min, max, step } = GAME.DRAW_TIME;
+    out.drawTime = clamp(Math.round(t / step) * step, min, max);
+  }
   if (CATEGORIES.includes(s.category)) out.category = s.category;
   if (s.isPublic !== undefined) out.isPublic = s.isPublic !== false;
   return out;
@@ -34,7 +38,7 @@ function createRoom(hostId, settings) {
     players: [],
     state: 'lobby', // lobby | choosing | drawing | roundEnd
     settings: sanitizeSettings(settings, {
-      rounds: GAME.ROUNDS.default, drawTime: GAME.DEFAULT_DRAW_TIME, category: '전체', isPublic: true,
+      rounds: GAME.ROUNDS.default, drawTime: GAME.DRAW_TIME.default, category: '전체', isPublic: true,
     }),
     round: 0,
     drawerId: null,
@@ -43,6 +47,8 @@ function createRoom(hostId, settings) {
     revealed: new Set(),
     choices: [],
     ops: [],
+    turnId: 0,
+    ai: null,      // { used, applied, image } ✨ AI 보충 상태 (턴마다 초기화)
     timer: null,
     hintTimers: [],
     endsAt: null,
@@ -64,6 +70,17 @@ function pickWords(category, n, exclude = new Set()) {
     pool = all;
   }
   return shuffle(pool).slice(0, n);
+}
+
+/** 제시어가 속한 주제 (여러 주제에 있으면 첫 번째) */
+const categoryOf = (word) => Object.keys(WORDS).find((c) => WORDS[c].includes(word)) || null;
+
+/** 화면에 보여줄 주제: 그리는 중에는 실제 제시어의 주제, 직접 지정이면 '직접 지정', 그 외엔 방 설정 */
+function topicOf(room) {
+  if (room.word && (room.state === 'drawing' || room.state === 'roundEnd')) {
+    return room.customWord ? '직접 지정' : categoryOf(room.word) || room.settings.category;
+  }
+  return room.settings.category;
 }
 
 const maskWord = (word, revealed) => [...word].map((ch, i) => (ch === ' ' ? ' ' : revealed.has(i) ? ch : '_'));
@@ -95,8 +112,11 @@ function roomState(room, forId) {
     endsAt: room.endsAt,
     now: Date.now(),
     customWord: !!room.customWord,
+    topic: topicOf(room),
     word: room.word && showWord ? room.word : null,
     mask: room.word ? maskWord(room.word, room.revealed) : null,
+    ai: room.ai?.used ? (room.ai.applied ? 'done' : 'pending') : null,
+    pausedLeft: room.pausedAt ? Math.max(0, room.endsAt - room.pausedAt) : null, // AI 생성 중 멈춘 남은 시간(ms)
   };
 }
 

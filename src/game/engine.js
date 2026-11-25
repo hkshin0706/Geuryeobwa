@@ -4,6 +4,11 @@ const { GAME } = require('../config');
 const { normalize } = require('../utils');
 const { rooms, pickWords, roomState, listPublicRooms } = require('./rooms');
 
+/** ✨ AI 보충의 정답 검사용 이름 목록을 미리 조회 (AWS 자격 증명이 없으면 조용히 건너뜀) */
+function prefetchAnswerNames(word) {
+  try { require('../services/bedrock').answerNames(word); } catch { /* AI 미설정 */ }
+}
+
 /** @param {import('socket.io').Server} io */
 module.exports = function createEngine(io) {
   // ---------- 브로드캐스트 ----------
@@ -26,6 +31,24 @@ module.exports = function createEngine(io) {
     room.hintTimers.forEach(clearTimeout);
     room.hintTimers = [];
     room.timer = null;
+    room.pausedAt = null;
+  }
+
+  // ---------- ✨ AI 생성 중 타이머 일시정지 (기다린 시간만큼 턴 연장) ----------
+  function pauseTurn(room) {
+    if (room.state !== 'drawing' || room.pausedAt) return;
+    room.pausedAt = Date.now();
+    clearTimeout(room.timer);
+    room.timer = null;
+    broadcastState(room);
+  }
+
+  function resumeTurn(room) {
+    if (room.state !== 'drawing' || !room.pausedAt) return;
+    room.endsAt += Date.now() - room.pausedAt;
+    room.pausedAt = null;
+    room.timer = setTimeout(() => endTurn(room, 'timeout'), Math.max(0, room.endsAt - Date.now()));
+    broadcastState(room);
   }
 
   // ---------- 진행 ----------
@@ -50,7 +73,10 @@ module.exports = function createEngine(io) {
       next = room.players[0];
     }
     room.drawnThisRound.add(next.id);
-    Object.assign(room, { drawerId: next.id, word: null, customWord: false, revealed: new Set(), ops: [], state: 'choosing' });
+    Object.assign(room, {
+      drawerId: next.id, word: null, customWord: false, revealed: new Set(), ops: [], state: 'choosing',
+      turnId: room.turnId + 1, ai: { used: false, applied: false, image: null }, // ✨ AI 보충: 턴당 1회
+    });
     room.players.forEach((p) => { p.guessed = false; });
     // 후보로 보여준 3개 모두 사용 처리 → 같은 게임에서 다시 안 나옴
     room.choices = pickWords(room.settings.category, 3, room.usedWords);
@@ -73,6 +99,7 @@ module.exports = function createEngine(io) {
     const drawer = room.players.find((p) => p.id === room.drawerId);
     const len = [...word].filter((c) => c !== ' ').length;
     sysMsg(room, `${drawer?.name}님이 그림을 그립니다! (${len}글자${custom ? ', ✍️ 직접 지정' : ''})`);
+    prefetchAnswerNames(word);
     io.to(room.code).emit('turnStart');
     broadcastState(room);
     scheduleHints(room, word, total);
@@ -101,6 +128,15 @@ module.exports = function createEngine(io) {
     const drawer = room.players.find((p) => p.id === room.drawerId);
     room.state = 'roundEnd';
     room.endsAt = Date.now() + GAME.ROUND_END_DELAY * 1000;
+    // 출제자(로그인)가 이 턴 그림을 내 그림 보관함에 올릴 수 있도록 기록 (socket/gallery.js)
+    room.lastTurn = word && drawer?.userId && (room.ops.length || room.ai?.image)
+      ? {
+        turnId: room.turnId, drawerId: drawer.id, userId: drawer.userId, word, aiUsed: !!room.ai?.applied, saved: false,
+        aiPrompt: room.ai?.applied ? room.ai.prompt : null,
+        aiSketch: room.ai?.applied ? room.ai.sketch : null,
+        guessed: room.players.filter((p) => p.guessed).length, guessers: room.players.length - 1,
+      }
+      : null;
     if (word) {
       const msg = { allGuessed: '모두 맞혔습니다! 🎉', drawerLeft: '출제자가 나갔습니다.' }[reason] || '시간 종료!';
       sysMsg(room, `${msg} 정답은 「${word}」`, 'answer');
@@ -112,6 +148,9 @@ module.exports = function createEngine(io) {
       reason,
       drawer: drawer?.name ?? null,
       guessed: room.players.filter((p) => p.guessed).length,
+      aiUsed: !!room.ai?.applied,
+      aiPrompt: room.ai?.applied ? room.ai.prompt : null, // 출제자가 AI 에 쓴 설명 (턴 종료 후 공개)
+      aiSketch: room.ai?.applied ? room.ai.sketch : null, // AI 보충 전 원본 스케치
       scores: room.players.map((p) => ({ name: p.name, score: p.score, gained: p.gained || 0 })),
     });
     room.players.forEach((p) => { p.gained = 0; });
@@ -121,7 +160,7 @@ module.exports = function createEngine(io) {
 
   function endGame(room, aborted = false) {
     clearTimers(room);
-    Object.assign(room, { state: 'lobby', drawerId: null, word: null });
+    Object.assign(room, { state: 'lobby', drawerId: null, word: null, ai: null });
     const sorted = [...room.players].sort((a, b) => b.score - a.score);
     const ranking = sorted.map((p) => ({ id: p.id, name: p.name, score: p.score, level: p.level }));
     if (!aborted && sorted.length >= 2) awardXp(room, sorted);
@@ -149,13 +188,14 @@ module.exports = function createEngine(io) {
     if (normalize(text) === normalize(room.word)) {
       player.guessed = true;
       const total = room.settings.drawTime * 1000;
-      const remaining = Math.max(0, room.endsAt - Date.now());
+      const remaining = Math.max(0, room.endsAt - (room.pausedAt || Date.now()));
       const order = room.players.filter((p) => p.guessed).length; // 몇 번째 정답자인지
       const gained = 50 + Math.round((remaining / total) * 50) + Math.max(0, 30 - (order - 1) * 10);
       player.score += gained;
       player.gained = (player.gained || 0) + gained;
       const drawer = room.players.find((p) => p.id === room.drawerId);
-      if (drawer) { drawer.score += 25; drawer.gained = (drawer.gained || 0) + 25; }
+      const bonus = room.ai?.applied ? GAME.DRAWER_BONUS_AI : GAME.DRAWER_BONUS; // AI 보충을 쓰면 출제자 점수 감소
+      if (drawer) { drawer.score += bonus; drawer.gained = (drawer.gained || 0) + bonus; }
       sysMsg(room, `🎯 ${player.name}님 정답! (+${gained})`, 'correct');
       io.to(room.code).emit('correct', { id: player.id, order });
       io.to(player.id).emit('youGuessed', room.word);
@@ -186,6 +226,7 @@ module.exports = function createEngine(io) {
       userId: user?.id ?? null, level: user ? db.levelFromXp(user.xp) : null,
     });
     socket.emit('joined', { code: room.code, me: socket.id, name: finalName });
+    if (room.ai?.image) socket.emit('aiBackground', room.ai.image); // 중간 입장: AI 그림 배경 먼저
     socket.emit('replay', room.ops);
     sysMsg(room, `${finalName}님이 입장했습니다.`, 'join');
     broadcastState(room);
@@ -226,5 +267,8 @@ module.exports = function createEngine(io) {
     broadcastState(room);
   }
 
-  return { broadcastState, broadcastRoomList, sysMsg, startGame, chooseWord, handleGuess, joinRoom, leaveRoom };
+  return {
+    broadcastState, broadcastRoomList, sysMsg, startGame, chooseWord, handleGuess, joinRoom, leaveRoom,
+    pauseTurn, resumeTurn,
+  };
 };

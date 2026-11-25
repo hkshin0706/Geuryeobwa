@@ -4,6 +4,8 @@ const { rooms, listPublicRooms } = require('../game/rooms');
 const registerLobby = require('./lobby');
 const registerDrawing = require('./drawing');
 const registerChat = require('./chat');
+const registerAi = require('./ai');
+const registerGallery = require('./gallery');
 
 /**
  * @param {import('socket.io').Server} io
@@ -31,6 +33,8 @@ module.exports = function registerSocket(io, engine) {
     registerLobby({ io, socket, engine, ctx });
     registerDrawing({ io, socket, engine, ctx });
     registerChat({ io, socket, engine, ctx });
+    registerAi({ io, socket, engine, ctx });
+    registerGallery({ io, socket, engine, ctx });
 
     socket.on('disconnect', () => engine.leaveRoom(socket));
   });

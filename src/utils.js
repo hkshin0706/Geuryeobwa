@@ -15,4 +15,12 @@ const shuffle = (arr) => {
   return arr;
 };
 
-module.exports = { clean, normalize, inUnit, isHexColor, clamp, shuffle };
+/** 이미지 data URL 에서 base64 본문만 추출 (형식이 틀리거나 maxBytes 초과면 null) */
+const imageBase64 = (dataUrl, type, maxBytes) => {
+  const m = new RegExp(`^data:image/${type};base64,([A-Za-z0-9+/=]+)$`).exec(String(dataUrl || ''));
+  return m && m[1].length * 0.75 <= maxBytes ? m[1] : null;
+};
+const pngBase64 = (dataUrl, maxBytes) => imageBase64(dataUrl, 'png', maxBytes);
+const jpegBase64 = (dataUrl, maxBytes) => imageBase64(dataUrl, 'jpeg', maxBytes);
+
+module.exports = { clean, normalize, inUnit, isHexColor, clamp, shuffle, pngBase64, jpegBase64 };

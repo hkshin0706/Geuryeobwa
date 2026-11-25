@@ -2,8 +2,9 @@
 import { $, esc, toast } from '../core/dom.js';
 import { store, on, emit, amDrawer } from '../core/store.js';
 import { socket } from '../core/socket.js';
+import { timeSliderHTML, formatTime } from '../core/timeSlider.js';
+import { CATEGORIES } from '../core/topics.js';
 
-const CATEGORIES = ['전체', '일반', '동물', '음식', '클라우드'];
 const MEDALS = ['🥇', '🥈', '🥉'];
 const options = (vals, cur, fmt = (v) => v) =>
   vals.map((v) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${fmt(v)}</option>`).join('');
@@ -37,7 +38,7 @@ function lobbyHTML() {
       <p>${s.players.length}/6명 접속 중 · 2명 이상이면 시작할 수 있어요</p>
       <div class="lobby-settings">
         <label class="field"><span>라운드</span><select data-set="rounds">${options([1, 2, 3, 5], s.settings.rounds)}</select></label>
-        <label class="field"><span>제한시간</span><select data-set="drawTime">${options([30, 60, 80, 100], s.settings.drawTime, (v) => `${v}초`)}</select></label>
+        <label class="field"><span>제한시간</span>${timeSliderHTML('data-set="drawTime"', s.settings.drawTime)}</label>
         <label class="field"><span>주제</span><select data-set="category">${options(CATEGORIES, s.settings.category)}</select></label>
       </div>
       <div class="choices">
@@ -47,7 +48,7 @@ function lobbyHTML() {
   }
   return `${head}
     <h2>대기실</h2>
-    <p>방장이 게임을 시작하길 기다리는 중...<br/>${s.players.length}/6명 접속 중 · ${s.settings.rounds}라운드 · ${s.settings.drawTime}초 · ${esc(s.settings.category)}</p>
+    <p>방장이 게임을 시작하길 기다리는 중...<br/>${s.players.length}/6명 접속 중 · ${s.settings.rounds}라운드 · ${formatTime(s.settings.drawTime)} · ${esc(s.settings.category)}</p>
     <div class="choices"><button class="btn" data-action="invite">친구 초대</button></div>`;
 }
 
@@ -75,6 +76,7 @@ function roundEndHTML() {
   const rows = r ? [...r.scores].sort((a, b) => b.gained - a.gained || b.score - a.score)
     .map((p) => `<li><span>${esc(p.name)}</span><span>${p.gained ? `<span class="gain">+${p.gained}</span> · ` : ''}${p.score}점</span></li>`).join('') : '';
   return `<p>정답은</p><div class="answer-big">${esc(r?.word ?? store.room.word ?? '-')}</div>
+    ${r?.aiPrompt ? `<p class="ai-prompt-reveal">✨ AI에 쓴 설명: “${esc(r.aiPrompt)}”</p>` : ''}
     ${rows ? `<ul class="result-list">${rows}</ul>` : ''}`;
 }
 

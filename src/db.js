@@ -35,7 +35,28 @@ db.exec(`
     winner       TEXT,
     played_at    INTEGER NOT NULL
   );
+  -- 계정별 최근 그림 (파일 자체는 S3, 여기엔 위치와 정보만)
+  CREATE TABLE IF NOT EXISTS drawings (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    word       TEXT NOT NULL,
+    ai_used    INTEGER NOT NULL DEFAULT 0,
+    file_key   TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_drawings_user ON drawings(user_id, id);
+  -- AI 이미지 생성 횟수 (하루 한도, 서버를 재시작해도 유지)
+  CREATE TABLE IF NOT EXISTS ai_usage (
+    day   TEXT PRIMARY KEY,
+    count INTEGER NOT NULL DEFAULT 0
+  );
 `);
+// 컬럼 추가 마이그레이션 (이미 만들어진 DB 에도 적용)
+const drawingCols = db.prepare('PRAGMA table_info(drawings)').all().map((c) => c.name);
+if (!drawingCols.includes('guessed')) db.exec('ALTER TABLE drawings ADD COLUMN guessed INTEGER NOT NULL DEFAULT 0');
+if (!drawingCols.includes('guessers')) db.exec('ALTER TABLE drawings ADD COLUMN guessers INTEGER NOT NULL DEFAULT 0');
+if (!drawingCols.includes('ai_prompt')) db.exec('ALTER TABLE drawings ADD COLUMN ai_prompt TEXT');
+if (!drawingCols.includes('sketch_key')) db.exec('ALTER TABLE drawings ADD COLUMN sketch_key TEXT'); // AI 보충 전 원본
 
 const { SESSION_DAYS } = AUTH;
 
@@ -77,6 +98,13 @@ const q = {
   countGames: db.prepare('SELECT COUNT(*) AS n FROM games'),
   countGamesSince: db.prepare('SELECT COUNT(*) AS n FROM games WHERE played_at >= ?'),
   recentGames: db.prepare('SELECT room_code, player_count, rounds, winner, played_at FROM games ORDER BY id DESC LIMIT ?'),
+  insertDrawing: db.prepare('INSERT INTO drawings (user_id, word, ai_used, ai_prompt, guessed, guessers, file_key, sketch_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+  userDrawings: db.prepare('SELECT id, word, ai_used, ai_prompt, guessed, guessers, file_key, sketch_key, created_at FROM drawings WHERE user_id = ? ORDER BY id DESC LIMIT ?'),
+  oldDrawings: db.prepare('SELECT id, file_key, sketch_key FROM drawings WHERE user_id = ? ORDER BY id DESC LIMIT -1 OFFSET ?'),
+  deleteDrawing: db.prepare('DELETE FROM drawings WHERE id = ?'),
+  countDrawings: db.prepare('SELECT COUNT(*) AS n FROM drawings'),
+  aiUsage: db.prepare('SELECT count FROM ai_usage WHERE day = ?'),
+  aiUsageAdd: db.prepare('INSERT INTO ai_usage (day, count) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET count = MAX(0, count + excluded.count)'),
 };
 q.purgeSessions.run(Date.now());
 
@@ -116,12 +144,27 @@ module.exports = {
   addResult: (id, xp, win, score) => q.addResult.run(xp, win ? 1 : 0, score, id),
   leaderboard: (n = 10) => q.leaderboard.all(n).map((u) => ({ nickname: u.nickname, games: u.games, wins: u.wins, ...levelInfo(u.xp) })),
   recordGame: (code, count, rounds, winner) => q.insertGame.run(code, count, rounds, winner, Date.now()),
+
+  // ---------- AI 사용량 (day: 'YYYY-MM-DD') ----------
+  aiUsage: (day) => q.aiUsage.get(day)?.count ?? 0,
+  aiUsageAdd: (day, delta) => q.aiUsageAdd.run(day, delta),
+
+  // ---------- 그림 ----------
+  /** info: { word, aiUsed, aiPrompt(AI 에 쓴 설명), guessed(맞힌 사람 수), guessers(맞힐 수 있던 사람 수) } */
+  addDrawing: (userId, info, fileKey, sketchKey = null) => q.insertDrawing.run(
+    userId, info.word, info.aiUsed ? 1 : 0, info.aiPrompt || null, info.guessed || 0, info.guessers || 0, fileKey, sketchKey, Date.now(),
+  ),
+  userDrawings: (userId, n) => q.userDrawings.all(userId, n),
+  /** 최근 keep 장을 넘는 오래된 그림 목록 (파일 삭제 후 deleteDrawing) */
+  oldDrawings: (userId, keep) => q.oldDrawings.all(userId, keep),
+  deleteDrawing: (id) => q.deleteDrawing.run(id),
   stats() {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     return {
       users: q.countUsers.get().n,
       games: q.countGames.get().n,
       gamesToday: q.countGamesSince.get(today.getTime()).n,
+      drawings: q.countDrawings.get().n,
       recentGames: q.recentGames.all(10),
     };
   },

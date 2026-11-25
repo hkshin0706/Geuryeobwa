@@ -4,11 +4,51 @@
 .gallery-item { border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; background: #fff; cursor: pointer; text-align: left; padding: 0; transition: transform .1s; }
 .gallery-item:hover { transform: translateY(-2px) rotate(-.5deg); }
 .gallery-item img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-bottom: 2px solid var(--line); }
+/* 반반 썸네일: 원본 위에 AI 그림을 오른쪽 절반만 겹침 + 가운데 구분선 */
+.thumb-split { position: relative; display: block; border-bottom: 2px solid var(--line); }
+.thumb-split img { border-bottom: 0; }
+.thumb-split .thumb-ai { position: absolute; inset: 0; height: 100%; clip-path: inset(0 0 0 50%); }
+.thumb-split::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px var(--ink); }
 .gallery-item div { padding: 6px 8px; font-size: .85rem; }
 .gallery-item b { font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; }
 .gallery-item .by { color: var(--muted); display: block; }
 .gallery-empty { color: var(--muted); padding: 20px; }
 
-.viewer-box { max-width: 820px; }
-.viewer-box img { width: 100%; border: 2px solid var(--ink); border-radius: 12px; background: #fff; }
-.viewer-caption { font-family: var(--font-display); font-size: 1.3rem; margin: 10px 0 0; }
+/* 크게 보기: 그림(왼쪽) + 정보·버튼(오른쪽). 화면 높이 안에 다 들어오게 */
+.viewer-box {
+  max-width: 1040px; max-height: calc(100dvh - 32px);
+  display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 18px; align-items: center; text-align: left;
+}
+.viewer-img { min-height: 0; display: grid; place-items: center; }
+.viewer-img img {
+  display: block; max-width: 100%; max-height: calc(100dvh - 84px); object-fit: contain;
+  border: 2px solid var(--ink); border-radius: 12px; background: #fff;
+}
+.viewer-side { display: flex; flex-direction: column; gap: 14px; align-self: stretch; justify-content: center; }
+.viewer-word { font-family: var(--font-display); font-weight: 400; font-size: 1.7rem; margin: 0; word-break: keep-all; }
+.viewer-toggle { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--ink); border-radius: 12px; overflow: hidden; }
+.viewer-toggle button { border: 0; background: #fff; padding: 7px 4px; font: inherit; font-weight: 700; font-size: .85rem; cursor: pointer; }
+.viewer-toggle button + button { border-left: 2px solid var(--ink); }
+.viewer-toggle button.active { background: var(--primary); color: #fff; }
+.viewer-info { display: grid; gap: 4px 0; margin: 0; }
+.viewer-info dt { color: var(--muted); font-size: .8rem; margin-top: 6px; }
+.viewer-info dd { margin: 0; font-weight: 700; }
+.viewer-actions { display: grid; gap: 8px; margin-top: auto; }
+.viewer-actions .btn { width: 100%; text-align: center; }
+
+@media (max-width: 760px) {
+  .viewer-box { grid-template-columns: minmax(0, 1fr) 180px; gap: 14px; padding: 16px; }
+  .viewer-img img { max-height: calc(100dvh - 68px); }
+  .viewer-word { font-size: 1.4rem; }
+}
+
+/* 휴대폰: 위아래 배치, 정보는 한 줄씩 짧게, 그림은 남는 높이만큼 */
+@media (max-width: 600px) {
+  .viewer-box { grid-template-columns: 1fr; gap: 10px; padding: 14px; }
+  .viewer-img img { max-height: calc(100dvh - 270px); min-height: 140px; }
+  .viewer-side { gap: 8px; }
+  .viewer-word { font-size: 1.3rem; text-align: center; }
+  .viewer-info { grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; }
+  .viewer-info dt { margin: 0; }
+  .viewer-actions { grid-template-columns: 1fr 1fr; margin-top: 4px; }
+}

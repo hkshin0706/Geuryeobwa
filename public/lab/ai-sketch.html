@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI 보충 실험실 - 그려봐!</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/lab.css" />
+</head>
+<body>
+  <header class="lab-head">
+    <a href="/" class="btn small ghost">← 게임으로</a>
+    <h1>✨ AI로 보충하기 실험실</h1>
+    <span id="status" class="muted small">장당 약 $0.07</span>
+  </header>
+
+  <main class="lab sketch-lab">
+    <section class="card">
+      <div class="sketch-tools">
+        <div id="colors" class="sketch-colors"></div>
+        <select id="size" class="text-input small-select">
+          <option value="4">얇게</option><option value="8" selected>보통</option><option value="16">굵게</option><option value="32">아주 굵게</option>
+        </select>
+        <button id="eraser" class="btn small">🧽 지우개</button>
+        <button id="undo" class="btn small">↶</button>
+        <button id="clear" class="btn small">🗑️</button>
+      </div>
+      <canvas id="sketch" class="sketch-canvas" width="512" height="512"></canvas>
+
+      <form id="form" class="sketch-form">
+        <label class="field"><span>무엇을 그렸나요? (한국어 OK · 정답 단어 금지)</span>
+          <input id="prompt" maxlength="200" placeholder="예: 눈 덮인 산 위에서 스키 타는 펭귄" autocomplete="off" />
+        </label>
+        <div class="row">
+          <label class="field"><span>정답 (심판용)</span>
+            <input id="answer" maxlength="12" placeholder="예: 스키" autocomplete="off" />
+          </label>
+          <label class="field"><span>스타일</span>
+            <select id="style">
+              <option value="illust">일러스트</option>
+              <option value="watercolor">수채화</option>
+              <option value="pixel">픽셀 아트</option>
+              <option value="clay">클레이</option>
+              <option value="photo">사진</option>
+            </select>
+          </label>
+          <label class="field"><span>스케치 반영 <b id="strengthVal">0.7</b></span>
+            <input id="strength" type="range" min="0.3" max="1" step="0.05" value="0.7" />
+          </label>
+        </div>
+        <button id="submit" class="btn primary big">✨ AI로 보충하기</button>
+      </form>
+      <div id="result" class="lab-result hidden"></div>
+    </section>
+
+    <section class="card lab-stage">
+      <div class="stage">
+        <canvas id="stage" width="512" height="512"></canvas>
+        <div id="loading" class="stage-loading hidden"><div class="spinner"></div><p>AI가 그림을 보충하는 중... (5~15초)</p></div>
+      </div>
+      <p class="muted small center">맞히는 사람 화면: 원래 그림이 AI 그림으로 서서히 바뀌어요</p>
+      <div class="stage-actions">
+        <button id="replay" class="btn small" disabled>↻ 다시 보기</button>
+      </div>
+      <div id="history" class="history"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="../js/ai/aiSketchLab.js"></script>
+</body>
+</html>

@@ -5,3 +5,4 @@ data/
 .claude/
 app.tgz
 *.log
+public/lab/compare.html

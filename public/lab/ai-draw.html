@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI 그리기 실험실 - 그려봐!</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <link rel="stylesheet" href="../css/lab.css" />
+</head>
+<body>
+  <header class="lab-head">
+    <a href="/" class="btn small ghost">← 게임으로</a>
+    <h1>🤖 AI 그리기 실험실</h1>
+    <span id="status" class="muted small">상태 확인 중...</span>
+  </header>
+
+  <main class="lab">
+    <section class="card lab-form">
+      <form id="form">
+        <label class="field"><span>그림 설명 (한국어 OK)</span>
+          <textarea id="prompt" class="text-input" rows="4" maxlength="300"
+            placeholder="예) 겨울 길거리 포장마차에서 파는, 물고기 모양의 갈색 빵. 안에 팥이 들어 있고 김이 모락모락"></textarea>
+        </label>
+        <label class="field"><span>정답 단어 (선택 · 넣으면 AI 심판이 정답 노출 여부를 판정)</span>
+          <input id="answer" maxlength="12" placeholder="예) 붕어빵" autocomplete="off" />
+        </label>
+        <div class="row">
+          <label class="field"><span>그림 스타일</span>
+            <select id="style">
+              <option value="illust">일러스트</option>
+              <option value="watercolor">수채화</option>
+              <option value="pixel">픽셀 아트</option>
+              <option value="sketch">연필 스케치</option>
+              <option value="clay">클레이</option>
+            </select>
+          </label>
+          <label class="field"><span>공개 방식</span>
+            <select id="mode">
+              <option value="blur">블러 → 선명</option>
+              <option value="mosaic">모자이크 → 선명</option>
+            </select>
+          </label>
+          <label class="field"><span>공개 시간</span>
+            <select id="duration">
+              <option value="10000">10초</option>
+              <option value="20000" selected>20초</option>
+              <option value="30000">30초</option>
+            </select>
+          </label>
+        </div>
+        <button id="submit" class="btn primary big">🎨 그려줘!</button>
+      </form>
+      <div id="result" class="lab-result hidden"></div>
+    </section>
+
+    <section class="card lab-stage">
+      <div class="stage">
+        <canvas id="stage" width="512" height="512"></canvas>
+        <div id="loading" class="stage-loading hidden"><div class="spinner"></div><p id="loadingText">AI가 그리는 중...</p></div>
+      </div>
+      <div class="progress"><i id="bar"></i></div>
+      <div class="stage-actions">
+        <button id="replay" class="btn small" disabled>↺ 다시 공개</button>
+        <button id="showNow" class="btn small" disabled>👀 바로 보기</button>
+      </div>
+      <div id="history" class="history"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="../js/ai/aiDrawLab.js"></script>
+</body>
+</html>

@@ -8,11 +8,13 @@ import { initProfile } from './home/profile.js';
 import { initAuth } from './home/auth.js';
 import { initRooms } from './home/rooms.js';
 import { initLeaderboard } from './home/leaderboard.js';
+import { initMyDrawings } from './home/myDrawings.js';
 
 import { gameTemplate, initGameView } from './game/gameView.js';
 import { initCanvas } from './game/canvas.js';
 import { initToolbar } from './game/toolbar.js';
 import { initDrawInput } from './game/drawInput.js';
+import { initAiFill } from './game/aiFill.js';
 import { initPlayers } from './game/players.js';
 import { initTopbar } from './game/topbar.js';
 import { initOverlay } from './game/overlay.js';
@@ -40,11 +42,13 @@ initGameView();
 initCanvas();
 initToolbar();
 initDrawInput();
+initAiFill();
 initPlayers();
 initTopbar();
 initOverlay();
 initChat();
 initReactions();
 initGallery();
+initMyDrawings(); // 갤러리의 그림 뷰어를 같이 씀
 initInvite();
 initGameEvents();
