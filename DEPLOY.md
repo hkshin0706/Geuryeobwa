@@ -101,7 +101,7 @@ ssh -i .\my-key.pem ubuntu@<탄력적IP>
 EC2 안에서:
 
 ```bash
-git clone https://github.com/hkshin0706/CloudComputing.git ~/geuryeobwa
+git clone https://github.com/hkshin0706/Geuryeobwa.git ~/geuryeobwa
 mv ~/geuryeobwa.env ~/geuryeobwa/.env
 cd ~/geuryeobwa && bash deploy/setup.sh
 ```
