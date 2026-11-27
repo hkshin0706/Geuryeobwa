@@ -52,7 +52,7 @@ export function initMyDrawings() {
         ['AI 보충', d.aiUsed ? '✨ 사용' : '사용 안 함'],
         ...(d.aiPrompt ? [['AI에 쓴 설명', `“${d.aiPrompt}”`]] : []),
       ],
-      filename: `그려봐_${d.word}_${d.id}.jpg`,
+      filename: `그려봐_${d.word}_${new Date(d.createdAt).toISOString().slice(0, 10)}.jpg`,
     });
   });
   on('openMyDrawings', () => open().catch((e) => toast(e.message)));

@@ -9,9 +9,8 @@ const router = express.Router();
 
 router.get('/me/drawings', requireUser, async (req, res) => {
   try {
-    const rows = db.userDrawings(req.user.id, STORAGE.KEEP_PER_USER);
+    const rows = await db.userDrawings(req.user.id, STORAGE.KEEP_PER_USER);
     const drawings = await Promise.all(rows.map(async (d) => ({
-      id: d.id,
       word: d.word,
       aiUsed: !!d.ai_used,
       aiPrompt: d.ai_prompt || null,

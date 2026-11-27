@@ -5,7 +5,8 @@ export async function api(path, body) {
   const token = storage.get('token');
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    // X-Session-Token: CloudFront 를 거쳐도 확실히 전달되는 커스텀 헤더 (Authorization 은 예비)
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Session-Token': token, Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));

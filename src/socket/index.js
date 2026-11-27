@@ -13,9 +13,14 @@ const registerGallery = require('./gallery');
  */
 module.exports = function registerSocket(io, engine) {
   // 로그인 토큰이 있으면 유저 연결
-  io.use((socket, next) => {
-    const user = db.userByToken(socket.handshake.auth?.token);
-    socket.data.userId = user?.id ?? null;
+  io.use(async (socket, next) => {
+    try {
+      const user = await db.userByToken(socket.handshake.auth?.token);
+      socket.data.userId = user?.id ?? null;
+    } catch (e) {
+      console.error('[db] 소켓 인증 실패(게스트로 연결)', e.message);
+      socket.data.userId = null;
+    }
     next();
   });
 

@@ -163,24 +163,27 @@ module.exports = function createEngine(io) {
     Object.assign(room, { state: 'lobby', drawerId: null, word: null, ai: null });
     const sorted = [...room.players].sort((a, b) => b.score - a.score);
     const ranking = sorted.map((p) => ({ id: p.id, name: p.name, score: p.score, level: p.level }));
-    if (!aborted && sorted.length >= 2) awardXp(room, sorted);
+    if (!aborted && sorted.length >= 2) awardXp(room, sorted).then(() => broadcastState(room));
     io.to(room.code).emit('gameOver', { ranking, aborted });
     sysMsg(room, aborted ? '게임이 중단되었습니다.' : `게임 종료! 🏆 우승: ${ranking[0]?.name ?? '-'}`, 'answer');
     broadcastState(room);
   }
 
-  /** 로그인 유저 XP 지급: 점수 + 순위 보너스 */
-  function awardXp(room, sorted) {
-    sorted.forEach((p, i) => {
-      if (!p.userId) return;
-      const gained = p.score + (GAME.XP_RANK_BONUS[i] || 0);
-      const before = db.levelFromXp(db.userById(p.userId)?.xp ?? 0);
-      db.addResult(p.userId, gained, i === 0, p.score);
-      const user = db.publicUser(db.userById(p.userId));
-      p.level = user.level;
-      io.to(p.id).emit('xpGained', { gained, before, user, leveledUp: user.level > before });
-    });
-    try { db.recordGame(room.code, sorted.length, room.settings.rounds, sorted[0]?.name ?? null); } catch (e) { console.error(e); }
+  /** 로그인 유저 XP 지급: 점수 + 순위 보너스 (DB 오류가 나도 게임은 계속) */
+  async function awardXp(room, sorted) {
+    for (const [i, p] of sorted.entries()) {
+      if (!p.userId) continue;
+      try {
+        const gained = p.score + (GAME.XP_RANK_BONUS[i] || 0);
+        const before = db.levelFromXp((await db.userById(p.userId))?.xp ?? 0);
+        await db.addResult(p.userId, gained, i === 0, p.score);
+        const user = db.publicUser(await db.userById(p.userId));
+        p.level = user.level;
+        io.to(p.id).emit('xpGained', { gained, before, user, leveledUp: user.level > before });
+      } catch (e) { console.error('[db] XP 지급 실패', e.message); }
+    }
+    await db.recordGame(room.code, sorted.length, room.settings.rounds, sorted[0]?.name ?? null)
+      .catch((e) => console.error('[db] 게임 기록 실패', e.message));
   }
 
   // ---------- 정답 판정 ----------
@@ -212,9 +215,13 @@ module.exports = function createEngine(io) {
   }
 
   // ---------- 입장 / 퇴장 ----------
-  function joinRoom(socket, room, name) {
+  async function joinRoom(socket, room, name) {
+    // 계정 정보를 먼저 가져온 뒤(비동기) 인원·방 존재 여부를 확인해야 동시에 들어와도 6명을 넘지 않음
+    let user = null;
+    try { user = socket.data.userId ? await db.userById(socket.data.userId) : null; } catch (e) { console.error('[db]', e.message); }
+    if (!rooms.has(room.code)) return socket.emit('errorMsg', '존재하지 않는 방입니다.');
     if (room.players.length >= GAME.MAX_PLAYERS) return socket.emit('errorMsg', '방이 가득 찼습니다.');
-    const user = socket.data.userId ? db.userById(socket.data.userId) : null;
+    if (!socket.connected || room.players.some((p) => p.id === socket.id)) return;
     const base = user ? user.nickname : name;
     let finalName = base;
     for (let n = 2; room.players.some((p) => p.name === finalName); n++) finalName = `${base}${n}`;

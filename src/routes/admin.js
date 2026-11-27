@@ -6,6 +6,7 @@ const { ROOT } = require('../config');
 const { rooms } = require('../game/rooms');
 const { serverInfo } = require('../services/system');
 const { requireAdmin } = require('../middleware/auth');
+const ah = require('../middleware/asyncHandler');
 
 /** @param {import('socket.io').Server} io */
 module.exports = function adminRouter(io) {
@@ -13,7 +14,7 @@ module.exports = function adminRouter(io) {
 
   router.get('/admin', requireAdmin, (req, res) => res.sendFile(path.join(ROOT, 'private', 'admin.html')));
 
-  router.get('/api/admin/stats', requireAdmin, (req, res) => {
+  router.get('/api/admin/stats', requireAdmin, ah(async (req, res) => {
     const list = [...rooms.values()];
     res.json({
       server: serverInfo(),
@@ -27,9 +28,9 @@ module.exports = function adminRouter(io) {
           players: r.players.map((p) => ({ name: p.name, score: p.score, member: !!p.userId, host: p.id === r.hostId, drawer: p.id === r.drawerId })),
         })),
       },
-      db: db.stats(),
+      db: await db.stats(),
     });
-  });
+  }));
 
   return router;
 };

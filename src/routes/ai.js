@@ -9,14 +9,15 @@ const quota = require('../services/aiQuota');
 const router = express.Router();
 const takeQuota = quota.take;
 const remaining = quota.remaining;
+const ah = require('../middleware/asyncHandler');
 
-router.get('/status', (req, res) => res.json({
+router.get('/status', ah(async (req, res) => res.json({
   mode: AI.MODE,
   region: AI.MODE === 'image' ? AI.IMAGE_REGION : AI.TEXT_REGION,
   imageModel: AI.MODE === 'image' ? AI.IMAGE_MODEL : `${AI.SVG_MODEL} (SVG)`,
   textModel: AI.TEXT_MODEL,
-  styles: bedrock.STYLES, remainingToday: remaining(), dailyLimit: AI.DAILY_IMAGE_LIMIT,
-}));
+  styles: bedrock.STYLES, remainingToday: await remaining(), dailyLimit: AI.DAILY_IMAGE_LIMIT,
+})));
 
 router.post('/draw', rateLimit(AI.RATE_LIMIT), async (req, res) => {
   const prompt = clean(req.body?.prompt, 300);
@@ -37,9 +38,9 @@ router.post('/draw', rateLimit(AI.RATE_LIMIT), async (req, res) => {
     if (leak) return res.status(422).json({ error: `🚫 반려: ${reason}`, english, leak, reason, refineMs });
 
     // 2) 이미지 생성
-    if (!takeQuota()) return res.status(429).json({ error: `오늘 생성 한도(${AI.DAILY_IMAGE_LIMIT}장)를 다 썼어요.` });
+    if (!(await takeQuota())) return res.status(429).json({ error: `오늘 생성 한도(${AI.DAILY_IMAGE_LIMIT}장)를 다 썼어요.` });
     const image = await bedrock.draw(english, style);
-    res.json({ image, english, leak: false, refineMs, totalMs: Date.now() - started, remainingToday: remaining() });
+    res.json({ image, english, leak: false, refineMs, totalMs: Date.now() - started, remainingToday: await remaining() });
   } catch (e) {
     console.error('[ai]', e.name, e.message);
     res.status(502).json({ error: bedrock.friendlyError(e) });
@@ -63,13 +64,13 @@ router.post('/sketch', rateLimit(AI.RATE_LIMIT), async (req, res) => {
     // 번역은 정답을 모르는 AI 가 따로 함 (정답이 그림 프롬프트에 섞이지 않게)
     const { english, leak, reason } = await bedrock.translateAndCheck(prompt, answer);
     if (leak) return res.status(422).json({ error: `🚫 반려: ${reason}`, english });
-    if (!takeQuota()) return res.status(429).json({ error: `오늘 생성 한도(${AI.DAILY_IMAGE_LIMIT}장)를 다 썼어요.` });
+    if (!(await takeQuota())) return res.status(429).json({ error: `오늘 생성 한도(${AI.DAILY_IMAGE_LIMIT}장)를 다 썼어요.` });
     quotaTaken = true;
     const refineMs = Date.now() - started;
     const image = await bedrock.sketchToImage(png, english, style, Number.isFinite(strength) ? strength : 0.7);
-    res.json({ image, english, refineMs, totalMs: Date.now() - started, remainingToday: remaining() });
+    res.json({ image, english, refineMs, totalMs: Date.now() - started, remainingToday: await remaining() });
   } catch (e) {
-    if (quotaTaken) quota.refund(); // 실패한 요청은 과금되지 않으므로 한도 반환
+    if (quotaTaken) await quota.refund(); // 실패한 요청은 과금되지 않으므로 한도 반환
     console.error('[ai/sketch]', e.name, e.message);
     res.status(502).json({ error: bedrock.friendlyError(e) });
   }

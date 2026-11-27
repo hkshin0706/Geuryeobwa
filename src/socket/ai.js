@@ -32,7 +32,7 @@ module.exports = function registerAi({ io, socket, engine, ctx }) {
       const { english, leak, reason } = await bedrock.translateAndCheck(prompt, room.word);
       if (leak) throw Object.assign(new Error(`🚫 ${reason}`), { userFacing: true });
       if (!stillMyTurn()) return reply({ error: '턴이 끝났어요.' });
-      if (!quota.take()) throw Object.assign(new Error('오늘 AI 생성 한도를 다 썼어요.'), { userFacing: true });
+      if (!(await quota.take())) throw Object.assign(new Error('오늘 AI 생성 한도를 다 썼어요.'), { userFacing: true });
       charged = true;
 
       engine.broadcastState(room);
@@ -70,7 +70,7 @@ module.exports = function registerAi({ io, socket, engine, ctx }) {
       engine.broadcastState(room);
       reply({ ok: true });
     } catch (e) {
-      if (charged && !e.mayBeCharged) quota.refund();
+      if (charged && !e.mayBeCharged) await quota.refund();
       if (room.turnId === turnId && room.ai) room.ai.used = false; // 실패하면 다시 시도 가능
       if (room.turnId === turnId) engine.resumeTurn(room);
       if (charged) {

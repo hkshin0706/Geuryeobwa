@@ -6,22 +6,26 @@
 ## 전체 구조
 
 ```
-                      Internet
+           사용자 브라우저 (https://xxxx.cloudfront.net  또는  http://탄력적IP)
                          │
+              ┌──────────┴──────────┐
+              │   Amazon CloudFront  │  HTTPS 제공 + 정적 파일 캐시 (WebSocket 통과)
+              └──────────┬──────────┘
                 ┌────────┴────────┐
                 │ Internet Gateway │  cc-igw
                 └────────┬────────┘
-┌─ VPC  cc-vpc  10.10.0.0/16 ─────────────────────────────┐
-│                        │                                 │
-│  ┌─ Public Subnet  10.10.1.0/24 (ap-northeast-2a) ────┐  │
-│  │   Route: 0.0.0.0/0 → cc-igw                        │  │
-│  │                                                     │  │
-│  │   EC2 (Ubuntu 24.04, t2.micro/t3.micro)            │  │
-│  │    ├─ Nginx :80  ──proxy──▶  Node.js :3000 (PM2)   │  │
-│  │    └─ Security Group: 22(내 IP), 80, 443           │  │
-│  │   + Elastic IP                                      │  │
-│  └─────────────────────────────────────────────────────┘  │
-└────────────────────────────────────────────────────────────┘
+┌─ VPC  cc-vpc  10.10.0.0/16 ────────────────────────────────────────────┐
+│                        │                                                │
+│  ┌─ Public Subnet 10.10.1.0/24 (2a) ── Route 0.0.0.0/0 → IGW ───────┐  │
+│  │   EC2 (Ubuntu 24.04, t3.micro) + Elastic IP   SG: cc-web-sg       │  │
+│  │    └─ Nginx :80 ──▶ Node.js :3000 (PM2, Express + Socket.io)      │  │
+│  └──────────────────────────┬────────────────────────────────────────┘  │
+│                             │ 3306 (cc-db-sg: cc-web-sg 에서만 허용)     │
+│  ┌─ Private Subnet 10.10.11.0/24 (2a) ─┐ ┌─ Private Subnet 10.10.12.0/24 (2c) ─┐
+│  │   Amazon RDS for MySQL (계정·전적)   │ │   (DB 서브넷 그룹용, 인터넷 경로 없음)  │
+│  └──────────────────────────────────────┘ └────────────────────────────────────┘
+└─────────────────────────────────────────────────────────────────────────┘
+   EC2 ──IAM 역할──▶  Amazon S3 (내 그림 보관함, 비공개)  ·  Amazon Bedrock (AI 보충)
 ```
 
 ---
@@ -48,6 +52,14 @@ VPC 콘솔 → **VPC 생성** → **VPC만** 선택
 
 생성 후 서브넷 선택 → 작업 → **서브넷 설정 편집** → **퍼블릭 IPv4 주소 자동 할당** 체크
 
+RDS 용 **프라이빗 서브넷 2개** (RDS 는 가용 영역 2개 이상의 서브넷이 필요)
+| 이름 | 가용 영역 | CIDR |
+|---|---|---|
+| `cc-private-a` | `ap-northeast-2a` | `10.10.11.0/24` |
+| `cc-private-c` | `ap-northeast-2c` | `10.10.12.0/24` |
+
+> 프라이빗 서브넷은 인터넷 게이트웨이 경로가 없는 기본 라우팅 테이블을 그대로 사용 → DB 는 외부에서 접근 불가
+
 ## 3. 인터넷 게이트웨이
 
 인터넷 게이트웨이 → 생성 (`cc-igw`) → 작업 → **VPC에 연결** → `cc-vpc`
@@ -68,6 +80,11 @@ EC2 → 보안 그룹 → 생성 (`cc-web-sg`, VPC: `cc-vpc`)
 | HTTPS | 443 | 0.0.0.0/0 (HTTPS 적용 시) |
 
 > 3000 포트는 열지 않습니다. 외부 요청은 Nginx(80)만 받고 Node는 내부에서만 접근합니다.
+
+DB 용 보안 그룹 (`cc-db-sg`, VPC: `cc-vpc`)
+| 유형 | 포트 | 소스 |
+|---|---|---|
+| MySQL/Aurora | 3306 | **보안 그룹 `cc-web-sg`** (EC2 에서만 접속 가능) |
 
 ## 6. EC2 인스턴스 시작
 
@@ -148,12 +165,67 @@ ssh -i .\my-key.pem ubuntu@<탄력적IP> "tar -xzf ~/app.tgz -C ~/geuryeobwa && 
 
 ---
 
+## Amazon RDS (계정·전적 DB)
+
+`.env` 에 `DB_HOST` 가 있으면 앱이 MySQL(RDS)을 쓰고, 없으면 SQLite 파일(`data/game.db`)을 씀. 테이블은 서버가 처음 켜질 때 자동 생성.
+
+1. RDS → **서브넷 그룹 생성**: 이름 `cc-db-subnets`, VPC `cc-vpc`, 서브넷 `cc-private-a`(2a) + `cc-private-c`(2c)
+2. RDS → **데이터베이스 생성**
+   | 항목 | 값 |
+   |---|---|
+   | 생성 방식 | 표준 생성 |
+   | 엔진 | **MySQL 8.x** |
+   | 템플릿 | **프리 티어** (없으면 개발/테스트) |
+   | DB 인스턴스 식별자 | `geuryeobwa-db` |
+   | 마스터 사용자 이름 | `admin` / 암호는 직접 입력 (→ `.env` 의 `DB_PASSWORD`) |
+   | 인스턴스 클래스 | **db.t4g.micro** (또는 db.t3.micro) |
+   | 스토리지 | gp2/gp3 **20GB**, 스토리지 자동 조정 **끄기** |
+   | 가용성 | 단일 AZ (다중 AZ 끄기 → 비용 2배 방지) |
+   | 연결 | VPC `cc-vpc`, 서브넷 그룹 `cc-db-subnets`, **퍼블릭 액세스 아니요**, 보안 그룹 `cc-db-sg` |
+   | 추가 구성 | **초기 데이터베이스 이름 `geuryeobwa`**, 자동 백업 1일(또는 끄기) |
+3. 생성 완료(5~10분) 후 **엔드포인트** 복사 (`geuryeobwa-db.xxxx.ap-northeast-2.rds.amazonaws.com`)
+4. EC2 의 `.env` 에 추가:
+   ```
+   DB_HOST=geuryeobwa-db.xxxx.ap-northeast-2.rds.amazonaws.com
+   DB_USER=admin
+   DB_PASSWORD=(마스터 암호)
+   DB_NAME=geuryeobwa
+   ```
+5. `pm2 restart geuryeobwa` → 로그에 `DB: MySQL (...)` 이 나오면 성공 (`pm2 logs geuryeobwa`)
+
+비용: 프리 티어가 아니면 db.t4g.micro 약 $0.025/시간(하루 약 $0.6) + 스토리지. **발표 끝나면 바로 삭제** (최종 스냅샷 만들지 않음 선택).
+
+## Amazon CloudFront (HTTPS 주소)
+
+도메인 없이 `https://xxxx.cloudfront.net` 주소로 접속 가능. Socket.io(WebSocket)도 그대로 통과.
+
+1. CloudFront → **배포 생성**
+   | 항목 | 값 |
+   |---|---|
+   | 원본 도메인 | EC2 **퍼블릭 IPv4 DNS** (`ec2-x-x-x-x.ap-northeast-2.compute.amazonaws.com`, IP 는 원본으로 못 씀) |
+   | 프로토콜 | **HTTP만** (포트 80) |
+   | 원본 응답 제한 시간 | **60초** (기본 30초) |
+   | 뷰어 프로토콜 정책 | **Redirect HTTP to HTTPS** |
+   | 허용된 HTTP 방법 | **GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE** |
+   | 캐시 정책 | **CachingDisabled** (게임·API 는 캐시하면 안 됨) |
+   | 원본 요청 정책 | **AllViewer** (헤더·쿠키·쿼리 전부 전달 → Socket.io 필수) |
+   | 응답 헤더 정책 | 없음 |
+   | WAF | 보안 보호 비활성화 (비용 방지) |
+2. (선택) 동작 추가: 경로 `/css/*`, `/js/*` → 캐시 정책 **CachingOptimized** (정적 파일만 캐시)
+3. (권장) 원본 요청 정책을 **AllViewerAndCloudFrontHeaders-2022-06** 으로 하면 `CloudFront-Viewer-Address` 헤더가 붙어 요청 제한이 사용자별로 정확해짐
+4. 배포 완료(5~10분) 후 `https://xxxx.cloudfront.net` 접속 → 로그인, 방 만들기, 그리기 동기화 확인
+
+참고
+- 로그인 토큰은 `X-Session-Token` 헤더로 보내서 CloudFront 설정과 상관없이 전달됨
+- 관리자 페이지(HTTP Basic 인증)는 `Authorization` 헤더가 필요해서 CloudFront 로 안 될 수 있음 → `http://탄력적IP/admin` 으로 접속
+- CloudFront 는 프리 티어(월 1TB 전송)로 과제 수준에서는 무료. 끝나면 **비활성화 → 삭제**
+
 ## 관리자 페이지 & DB
 
 - 관리자 페이지: `http://<탄력적IP>/admin` → 아이디 `admin`, 비밀번호는 프로젝트의 `.env` 파일의 `ADMIN_PASSWORD` (로컬과 동일). `.env`는 배포 압축에 포함되고 git에는 올라가지 않습니다.
 - EC2에서 실행하면 관리자 페이지에 **인스턴스 ID / 가용 영역 / VPC 내부 IP(10.10.1.x)** 가 표시됩니다 → 발표 캡처용으로 좋아요.
-- 회원/게임 기록 DB: `~/geuryeobwa/data/game.db` (SQLite). 재배포해도 `data/`는 덮어쓰지 않으므로 기록이 유지됩니다.
-- 백업: `scp -i .\my-key.pem ubuntu@<탄력적IP>:~/geuryeobwa/data/game.db .`
+- 회원/게임 기록 DB: RDS 를 연결했으면 **RDS(MySQL)**, 아니면 `~/geuryeobwa/data/game.db` (SQLite). 관리자 페이지의 DB 항목에 어느 쪽인지 표시됩니다.
+- SQLite 백업: `scp -i .\my-key.pem ubuntu@<탄력적IP>:~/geuryeobwa/data/game.db .` (RDS 는 자동 백업/스냅샷)
 
 ## 내 그림 보관함 (Amazon S3)
 
@@ -257,4 +329,12 @@ ssh -i .\my-key.pem ubuntu@<탄력적IP> "tar -xzf ~/app.tgz -C ~/geuryeobwa && 
 ## 비용 주의
 
 - 프리 티어라도 **탄력적 IP는 인스턴스에 연결 안 돼 있으면 과금**, 퍼블릭 IPv4도 시간당 소액 과금됩니다.
-- 발표·채점 끝나면 인스턴스 종료 + 탄력적 IP 해제하세요.
+- VPC 는 **"VPC만"** 으로 만들기 (NAT 게이트웨이는 시간당 과금 → 이 구성에는 필요 없음)
+- 발표·채점이 끝나면 아래 순서로 정리:
+  1. CloudFront 배포 **비활성화 → (완료 후) 삭제**
+  2. RDS 데이터베이스 **삭제** (최종 스냅샷 X, 자동 백업 보존 X) → DB 서브넷 그룹 삭제
+  3. EC2 인스턴스 **종료** → 탄력적 IP **릴리스**
+  4. S3 버킷 **비우기 → 삭제**
+  5. 보안 그룹 → 서브넷 → 라우팅 테이블 → 인터넷 게이트웨이(분리 후 삭제) → **VPC 삭제**
+  6. IAM 역할 삭제, `bedrock-local` 액세스 키 삭제
+- 다음 날 Billing 에서 시간당 항목이 더 늘지 않는지 확인

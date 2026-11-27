@@ -9,6 +9,15 @@ module.exports = {
   ROOT,
   PORT: Number(process.env.PORT) || 3000,
   DB_PATH: process.env.DB_PATH || path.join(ROOT, 'data', 'game.db'),
+  // DB_HOST 가 있으면 MySQL(Amazon RDS) 사용, 없으면 위 SQLite 파일
+  DB: {
+    HOST: process.env.DB_HOST || '',
+    PORT: Number(process.env.DB_PORT) || 3306,
+    USER: process.env.DB_USER || 'admin',
+    PASSWORD: process.env.DB_PASSWORD || '',
+    NAME: process.env.DB_NAME || 'geuryeobwa',
+    SSL: process.env.DB_SSL === 'true',
+  },
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || crypto.randomBytes(6).toString('hex'),
   ADMIN_PASSWORD_FROM_ENV: Boolean(process.env.ADMIN_PASSWORD),
 
