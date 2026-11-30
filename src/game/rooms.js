@@ -31,9 +31,11 @@ function sanitizeSettings(s = {}, base = {}) {
   return out;
 }
 
-function createRoom(hostId, settings) {
+/** extra.title: 방 제목 (없으면 화면에서 "방장님의 방"으로 표시) */
+function createRoom(hostId, settings, extra = {}) {
   const room = {
     code: makeCode(),
+    title: String(extra.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 20),
     hostId,
     players: [],
     state: 'lobby', // lobby | choosing | drawing | roundEnd
@@ -100,6 +102,7 @@ function roomState(room, forId) {
   const showWord = forId === room.drawerId || room.state === 'roundEnd' || me?.guessed;
   return {
     code: room.code,
+    title: room.title,
     state: room.state,
     settings: room.settings,
     players: publicPlayers(room),
@@ -125,6 +128,7 @@ function listPublicRooms() {
     .filter((r) => r.settings.isPublic)
     .map((r) => ({
       code: r.code,
+      title: r.title,
       host: r.players.find((p) => p.id === r.hostId)?.name ?? '',
       count: r.players.length,
       max: GAME.MAX_PLAYERS,

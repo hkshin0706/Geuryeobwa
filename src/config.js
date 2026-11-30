@@ -15,6 +15,7 @@ module.exports = {
     PORT: Number(process.env.DB_PORT) || 3306,
     USER: process.env.DB_USER || 'admin',
     PASSWORD: process.env.DB_PASSWORD || '',
+    SECRET_ARN: process.env.DB_SECRET_ARN || '', // 비밀번호 대신 RDS 관리 암호(Secrets Manager) ARN
     NAME: process.env.DB_NAME || 'geuryeobwa',
     SSL: process.env.DB_SSL === 'true',
   },

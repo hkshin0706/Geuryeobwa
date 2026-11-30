@@ -1,6 +1,6 @@
 # 그려봐! — AWS EC2 배포 가이드
 
-> 과제 조건: **직접 만든 VPC (10.10.0.0/16)** + **EC2 직접 배포**
+> 과제 조건: **직접 만든 VPC (80.80.0.0/16)** + **EC2 직접 배포**
 > 리전은 **서울 (ap-northeast-2)** 기준입니다.
 
 ## 전체 구조
@@ -14,14 +14,14 @@
                 ┌────────┴────────┐
                 │ Internet Gateway │  cc-igw
                 └────────┬────────┘
-┌─ VPC  cc-vpc  10.10.0.0/16 ────────────────────────────────────────────┐
+┌─ VPC  cc-vpc  80.80.0.0/16 ────────────────────────────────────────────┐
 │                        │                                                │
-│  ┌─ Public Subnet 10.10.1.0/24 (2a) ── Route 0.0.0.0/0 → IGW ───────┐  │
+│  ┌─ Public Subnet 80.80.1.0/24 (2a) ── Route 0.0.0.0/0 → IGW ───────┐  │
 │  │   EC2 (Ubuntu 24.04, t3.micro) + Elastic IP   SG: cc-web-sg       │  │
 │  │    └─ Nginx :80 ──▶ Node.js :3000 (PM2, Express + Socket.io)      │  │
 │  └──────────────────────────┬────────────────────────────────────────┘  │
 │                             │ 3306 (cc-db-sg: cc-web-sg 에서만 허용)     │
-│  ┌─ Private Subnet 10.10.11.0/24 (2a) ─┐ ┌─ Private Subnet 10.10.12.0/24 (2c) ─┐
+│  ┌─ Private Subnet 80.80.11.0/24 (2a) ─┐ ┌─ Private Subnet 80.80.12.0/24 (2b) ─┐
 │  │   Amazon RDS for MySQL (계정·전적)   │ │   (DB 서브넷 그룹용, 인터넷 경로 없음)  │
 │  └──────────────────────────────────────┘ └────────────────────────────────────┘
 └─────────────────────────────────────────────────────────────────────────┘
@@ -36,7 +36,7 @@ VPC 콘솔 → **VPC 생성** → **VPC만** 선택
 | 항목 | 값 |
 |---|---|
 | 이름 | `cc-vpc` |
-| IPv4 CIDR | **`10.10.0.0/16`** ← A 등급 조건 |
+| IPv4 CIDR | **`80.80.0.0/16`** ← 8분반 조건 |
 
 생성 후 VPC 선택 → 작업 → **VPC 설정 편집** → **DNS 호스트 이름 활성화** 체크
 
@@ -48,15 +48,15 @@ VPC 콘솔 → **VPC 생성** → **VPC만** 선택
 | VPC | `cc-vpc` |
 | 이름 | `cc-public-a` |
 | 가용 영역 | `ap-northeast-2a` |
-| CIDR | `10.10.1.0/24` |
+| CIDR | `80.80.1.0/24` |
 
 생성 후 서브넷 선택 → 작업 → **서브넷 설정 편집** → **퍼블릭 IPv4 주소 자동 할당** 체크
 
 RDS 용 **프라이빗 서브넷 2개** (RDS 는 가용 영역 2개 이상의 서브넷이 필요)
 | 이름 | 가용 영역 | CIDR |
 |---|---|---|
-| `cc-private-a` | `ap-northeast-2a` | `10.10.11.0/24` |
-| `cc-private-c` | `ap-northeast-2c` | `10.10.12.0/24` |
+| `cc-private-a` | `ap-northeast-2a` | `80.80.11.0/24` |
+| `cc-private-b` | `ap-northeast-2b` | `80.80.12.0/24` |
 
 > 프라이빗 서브넷은 인터넷 게이트웨이 경로가 없는 기본 라우팅 테이블을 그대로 사용 → DB 는 외부에서 접근 불가
 
@@ -169,7 +169,7 @@ ssh -i .\my-key.pem ubuntu@<탄력적IP> "tar -xzf ~/app.tgz -C ~/geuryeobwa && 
 
 `.env` 에 `DB_HOST` 가 있으면 앱이 MySQL(RDS)을 쓰고, 없으면 SQLite 파일(`data/game.db`)을 씀. 테이블은 서버가 처음 켜질 때 자동 생성.
 
-1. RDS → **서브넷 그룹 생성**: 이름 `cc-db-subnets`, VPC `cc-vpc`, 서브넷 `cc-private-a`(2a) + `cc-private-c`(2c)
+1. RDS → **서브넷 그룹 생성**: 이름 `cc-db-subnets`, VPC `cc-vpc`, 서브넷 `cc-private-a`(2a) + `cc-private-c`(2b)
 2. RDS → **데이터베이스 생성**
    | 항목 | 값 |
    |---|---|
@@ -223,7 +223,7 @@ ssh -i .\my-key.pem ubuntu@<탄력적IP> "tar -xzf ~/app.tgz -C ~/geuryeobwa && 
 ## 관리자 페이지 & DB
 
 - 관리자 페이지: `http://<탄력적IP>/admin` → 아이디 `admin`, 비밀번호는 프로젝트의 `.env` 파일의 `ADMIN_PASSWORD` (로컬과 동일). `.env`는 배포 압축에 포함되고 git에는 올라가지 않습니다.
-- EC2에서 실행하면 관리자 페이지에 **인스턴스 ID / 가용 영역 / VPC 내부 IP(10.10.1.x)** 가 표시됩니다 → 발표 캡처용으로 좋아요.
+- EC2에서 실행하면 관리자 페이지에 **인스턴스 ID / 가용 영역 / VPC 내부 IP(80.80.1.x)** 가 표시됩니다 → 발표 캡처용으로 좋아요.
 - 회원/게임 기록 DB: RDS 를 연결했으면 **RDS(MySQL)**, 아니면 `~/geuryeobwa/data/game.db` (SQLite). 관리자 페이지의 DB 항목에 어느 쪽인지 표시됩니다.
 - SQLite 백업: `scp -i .\my-key.pem ubuntu@<탄력적IP>:~/geuryeobwa/data/game.db .` (RDS 는 자동 백업/스냅샷)
 
@@ -319,7 +319,7 @@ ssh -i .\my-key.pem ubuntu@<탄력적IP> "tar -xzf ~/app.tgz -C ~/geuryeobwa && 
 
 ## 발표 자료에 넣으면 좋은 캡처
 
-- [ ] VPC 상세 화면 (CIDR **10.10.0.0/16** 보이게)
+- [ ] VPC 상세 화면 (CIDR **80.80.0.0/16** 보이게)
 - [ ] 서브넷 / 라우팅 테이블 (0.0.0.0/0 → IGW)
 - [ ] 보안 그룹 인바운드 규칙
 - [ ] EC2 인스턴스 상세 (VPC, 서브넷, 탄력적 IP)

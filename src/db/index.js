@@ -8,12 +8,23 @@ const { DB_PATH, AUTH, DB } = require('../config');
 // (DB 내부 연결은 숫자 id, 브라우저·S3 경로에는 public_id 만 노출)
 const newPublicId = () => crypto.randomBytes(12).toString('base64url');
 
-const driver = DB.HOST
-  ? require('./mysql')({ host: DB.HOST, port: DB.PORT, user: DB.USER, password: DB.PASSWORD, database: DB.NAME, ssl: DB.SSL })
-  : require('./sqlite')({ file: DB_PATH, newPublicId });
+// SQLite 는 바로 생성, MySQL(RDS) 은 init() 에서 (비밀번호를 Secrets Manager 에서 가져와야 할 수 있어서)
+let driver = DB.HOST ? null : require('./sqlite')({ file: DB_PATH, newPublicId });
 
-/** 서버 시작 시 한 번: 테이블 준비 + 만료 세션 정리 */
+/** RDS 가 관리하는 마스터 암호를 Secrets Manager 에서 읽기 (EC2 IAM 역할 권한 사용, 화면·파일에 남기지 않음) */
+async function secretPassword(arn) {
+  const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
+  const region = arn.startsWith('arn:') ? arn.split(':')[3] : (process.env.AWS_REGION || 'ap-northeast-2'); // ARN 또는 비밀 이름
+  const res = await new SecretsManagerClient({ region }).send(new GetSecretValueCommand({ SecretId: arn }));
+  return JSON.parse(res.SecretString).password;
+}
+
+/** 서버 시작 시 한 번: (MySQL 연결 준비) + 테이블 준비 + 만료 세션 정리 */
 async function init() {
+  if (!driver) {
+    const password = DB.PASSWORD || (DB.SECRET_ARN ? await secretPassword(DB.SECRET_ARN) : '');
+    driver = require('./mysql')({ host: DB.HOST, port: DB.PORT, user: DB.USER, password, database: DB.NAME, ssl: DB.SSL });
+  }
   if (driver.init) await driver.init();
   await driver.purgeSessions(Date.now());
   return driver.name;
@@ -47,6 +58,8 @@ function publicUser(u) {
 
 module.exports = {
   init,
+  /** 공개해도 되는 DB 종류 (주소·계정 정보 없음) */
+  kind: DB.HOST ? 'MySQL (Amazon RDS)' : 'SQLite (로컬 파일)',
   levelInfo,
   levelFromXp,
   publicUser,

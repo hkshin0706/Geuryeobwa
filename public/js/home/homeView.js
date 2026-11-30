@@ -9,6 +9,7 @@ export const homeTemplate = `
     <div class="home-wrap">
       <h1 class="logo">그려봐<span>!</span></h1>
       <p class="tagline">친구가 그린 그림, 누구보다 빨리 맞혀보세요 🖍️</p>
+      <div id="aboutSlot" class="about-slot"></div>
       <div id="roomListSlot"></div>
       <div id="homeActionsSlot"></div>
       <div id="leaderboardSlot"></div>

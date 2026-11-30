@@ -1,0 +1,98 @@
+/* "그려봐란?" 발표 패널 */
+.about-slot { margin: -6px 0 14px; }
+.about-open { font-weight: 700; }
+
+.about-box {
+  max-width: 1000px; width: 100%; height: min(680px, calc(100dvh - 32px));
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); /* 내용이 커도 패널이 화면 밖으로 안 늘어나게 */
+  padding: 0; text-align: left; overflow: hidden;
+}
+.about-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 2px solid var(--line); }
+.about-count { font-size: .8rem; font-weight: 700; color: var(--muted); min-width: 3.5em; }
+.about-title { flex: 1; margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; word-break: keep-all; }
+.about-close {
+  width: 38px; height: 38px; flex: none; border: 2px solid var(--ink); border-radius: 50%; background: #fff;
+  font-size: 1.1rem; cursor: pointer; line-height: 1;
+}
+.about-close:hover { background: var(--primary); color: #fff; }
+
+.about-body { overflow-y: auto; padding: 22px 28px; font-size: 1.05rem; line-height: 1.6; animation: aboutIn .2s ease-out; }
+@keyframes aboutIn { from { opacity: 0; transform: translateX(10px); } }
+
+.about-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-top: 2px solid var(--line); }
+.about-arrow {
+  width: 48px; height: 48px; border: 2px solid var(--ink); border-radius: 50%; background: #fff;
+  font-size: 1.1rem; cursor: pointer; box-shadow: 0 3px 0 var(--ink);
+}
+.about-arrow:hover:not(:disabled) { background: var(--accent); }
+.about-arrow:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.about-arrow:disabled { opacity: .3; cursor: default; box-shadow: none; }
+.about-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.about-dot { width: 10px; height: 10px; border-radius: 50%; border: 0; padding: 0; background: var(--line); cursor: pointer; }
+.about-dot.active { background: var(--primary); transform: scale(1.3); }
+
+/* 슬라이드 내용 */
+.about-body .cover { min-height: 100%; display: grid; place-content: center; justify-items: center; text-align: center; gap: 10px; }
+.cover-logo { font-family: var(--font-display); font-size: clamp(3rem, 9vw, 5.5rem); line-height: 1; }
+.cover-logo span { color: var(--primary); }
+.cover-logo.small { font-size: clamp(2rem, 6vw, 3.2rem); }
+.cover-sub { font-size: 1.25rem; font-weight: 700; margin: 0; }
+.about-body .lead { font-size: 1.1rem; margin: 0 0 14px; }
+.about-body .points { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 10px; }
+.about-body .points li { padding: 10px 14px; background: var(--bg, #fff8ef); border-radius: 12px; border: 1px solid var(--line); }
+.about-body .points.small { margin-top: 14px; font-size: .95rem; gap: 6px; }
+.about-body .points.small li { padding: 6px 12px; }
+
+.flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 4px; }
+.flow .step {
+  position: relative; text-align: center; padding: 12px 8px; border: 2px solid var(--ink); border-radius: 14px;
+  background: #fff; font-weight: 700; font-size: .95rem; line-height: 1.35;
+}
+.flow .step b { display: grid; place-items: center; width: 26px; height: 26px; margin: 0 auto 6px; border-radius: 50%; background: var(--primary); color: #fff; }
+.flow .step small { font-weight: 400; color: var(--muted); }
+
+.tech-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.tech-grid.two { grid-template-columns: repeat(2, 1fr); }
+.tech-grid section { border: 2px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #fff; }
+.tech-grid h4 { margin: 0 0 6px; font-size: 1.05rem; }
+.tech-grid ul { margin: 0; padding-left: 18px; font-size: .92rem; display: grid; gap: 4px; }
+
+.applied { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; border: 2px solid var(--ink); border-radius: 14px; overflow: hidden; background: #fff; }
+.applied th { background: var(--ink); color: #fff; text-align: left; padding: 8px 12px; font-size: .85rem; }
+.applied td { padding: 7px 12px; border-top: 1px solid var(--line); vertical-align: top; line-height: 1.45; }
+.applied td:first-child { white-space: nowrap; width: 1%; }
+.applied tr.extra td { background: #f2ecff; }
+.about-body .lead.why { background: #f2ecff; border-radius: 12px; padding: 10px 14px; font-size: 1rem; }
+
+.live-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.live-item { border: 2px solid var(--ink); border-radius: 14px; padding: 12px 14px; background: #fff; display: grid; gap: 2px; }
+.live-item span { font-size: .8rem; color: var(--muted); }
+.live-item b { font-size: 1.15rem; word-break: break-all; }
+.live-item small { color: var(--muted); }
+
+/* 구성도 (SVG) */
+.arch { width: 100%; height: 100%; min-height: 260px; display: block; font-family: inherit; } /* viewBox 비율 유지하며 패널 안에 맞춤 */
+.arch .node rect { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.arch .node text { text-anchor: middle; font-size: 15px; font-weight: 700; fill: var(--ink); }
+.arch .node text.sub { font-size: 11.5px; font-weight: 400; fill: #555; }
+.arch .cdn rect { fill: #e9f4ff; }
+.arch .ec2 rect { fill: #fff3df; }
+.arch .rds rect { fill: #eaf7ee; }
+.arch .s3 rect { fill: #fdeef0; }
+.arch .bedrock rect { fill: #f2ecff; }
+.arch .vpc { fill: none; stroke: #7a8fb3; stroke-width: 2; stroke-dasharray: 8 6; }
+.arch .subnet { stroke-width: 1.5; }
+.arch .subnet.pub { fill: #f4f9ff; stroke: #9cc4ea; }
+.arch .subnet.priv { fill: #f3faf5; stroke: #9fd1ae; }
+.arch .label { font-size: 12px; fill: #4a5a78; font-weight: 700; }
+.arch .label.iam { text-anchor: middle; fill: #7a5ab8; }
+.arch .link { fill: none; stroke: var(--ink); stroke-width: 2; }
+.arch marker path { fill: var(--ink); }
+
+@media (max-width: 760px) {
+  .about-box { height: calc(100dvh - 24px); }
+  .about-title { font-size: 1.15rem; }
+  .about-body { padding: 16px; font-size: .95rem; }
+  .flow { grid-template-columns: 1fr; }
+  .tech-grid, .tech-grid.two { grid-template-columns: 1fr; }
+}

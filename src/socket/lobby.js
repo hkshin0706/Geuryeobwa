@@ -5,11 +5,11 @@ const { clean } = require('../utils');
 module.exports = function registerLobby({ socket, engine, ctx }) {
   const needName = (name) => !name && !socket.data.userId;
 
-  socket.on('createRoom', ({ name, settings } = {}) => {
+  socket.on('createRoom', ({ name, settings, title } = {}) => {
     name = clean(name, 12);
     if (needName(name)) return socket.emit('errorMsg', '닉네임을 입력하세요.');
     engine.leaveRoom(socket);
-    engine.joinRoom(socket, createRoom(socket.id, settings), name);
+    engine.joinRoom(socket, createRoom(socket.id, settings, { title }), name);
   });
 
   socket.on('joinRoom', ({ code, name } = {}) => {

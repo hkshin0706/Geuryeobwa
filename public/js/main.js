@@ -9,6 +9,7 @@ import { initAuth } from './home/auth.js';
 import { initRooms } from './home/rooms.js';
 import { initLeaderboard } from './home/leaderboard.js';
 import { initMyDrawings } from './home/myDrawings.js';
+import { initAbout } from './home/about.js';
 
 import { gameTemplate, initGameView } from './game/gameView.js';
 import { initCanvas } from './game/canvas.js';
@@ -50,5 +51,6 @@ initChat();
 initReactions();
 initGallery();
 initMyDrawings(); // 갤러리의 그림 뷰어를 같이 씀
+initAbout();      // "그려봐란?" 발표 패널
 initInvite();
 initGameEvents();

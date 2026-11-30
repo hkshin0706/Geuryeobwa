@@ -25,6 +25,9 @@ const createModalHTML = `
   <div id="createModal" class="modal hidden">
     <div class="modal-box">
       <h3>방 만들기</h3>
+      <label class="field"><span>방 제목</span>
+        <input id="setTitle" class="text-input" maxlength="20" autocomplete="off" />
+      </label>
       <label class="field"><span>라운드</span>
         <select id="setRounds">${[1, 2, 3, 5].map((n) => `<option value="${n}" ${n === 2 ? 'selected' : ''}>${n}라운드</option>`).join('')}</select>
       </label>
@@ -59,7 +62,7 @@ function renderList(list) {
     ? list.map((r) => `
       <li>
         <div>
-          <div><span class="code">${esc(r.code)}</span> · ${esc(r.host)}님의 방</div>
+          <div><b class="room-title">${esc(r.title || `${r.host}님의 방`)}</b> <span class="code">${esc(r.code)}</span></div>
           <div class="meta">${r.count}/${r.max}명 · ${esc(r.category)}
             <span class="badge ${r.state === 'lobby' ? '' : 'playing'}">${r.state === 'lobby' ? '대기중' : '게임중'}</span></div>
         </div>
@@ -72,6 +75,7 @@ function createRoom() {
   closeModal('createModal');
   socket.emit('createRoom', {
     name: myName(),
+    title: $('setTitle').value.trim(),
     settings: {
       rounds: $('setRounds').value, drawTime: $('setTime').value,
       category: $('setCategory').value, isPublic: $('setPublic').checked,
@@ -92,7 +96,11 @@ export function initRooms() {
   registerModal(createModalHTML);
   registerModal(joinModalHTML);
 
-  $('openCreateBtn').onclick = () => openModal('createModal');
+  $('openCreateBtn').onclick = () => {
+    $('setTitle').value = '';
+    $('setTitle').placeholder = `${myName()}님의 방`; // 비워 두면 이 이름으로 표시
+    openModal('createModal', 'setTitle');
+  };
   $('openJoinBtn').onclick = () => { $('codeInput').value = ''; openModal('joinModal', 'codeInput'); };
   $('createBtn').onclick = createRoom;
   $('joinBtn').onclick = () => join($('codeInput').value);

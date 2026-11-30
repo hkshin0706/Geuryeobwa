@@ -29,12 +29,15 @@ function resultHTML() {
     <hr class="dashed" />`;
 }
 
+/** 방 제목 (없으면 "방장님의 방") */
+const roomTitle = (s) => s.title || `${s.players.find((p) => p.id === s.hostId)?.name ?? ''}님의 방`;
+
 function lobbyHTML() {
   const s = store.room;
   const head = resultHTML();
   if (s.hostId === store.me) {
     return `${head}
-      <h2>${store.lastRanking ? '한 판 더?' : '대기실'}</h2>
+      <h2>${store.lastRanking ? '한 판 더?' : esc(roomTitle(s))}</h2>
       <p>${s.players.length}/6명 접속 중 · 2명 이상이면 시작할 수 있어요</p>
       <div class="lobby-settings">
         <label class="field"><span>라운드</span><select data-set="rounds">${options([1, 2, 3, 5], s.settings.rounds)}</select></label>
@@ -47,7 +50,7 @@ function lobbyHTML() {
       </div>`;
   }
   return `${head}
-    <h2>대기실</h2>
+    <h2>${esc(roomTitle(s))}</h2>
     <p>방장이 게임을 시작하길 기다리는 중...<br/>${s.players.length}/6명 접속 중 · ${s.settings.rounds}라운드 · ${formatTime(s.settings.drawTime)} · ${esc(s.settings.category)}</p>
     <div class="choices"><button class="btn" data-action="invite">친구 초대</button></div>`;
 }

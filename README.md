@@ -19,14 +19,14 @@
 | 서버 | Node.js 22, Express, Socket.io |
 | DB | SQLite (Node 내장 `node:sqlite`) |
 | 클라이언트 | Vanilla JS, HTML Canvas, Web Audio API |
-| 인프라 | AWS EC2 (Ubuntu), 자체 VPC `10.10.0.0/16`, Nginx 리버스 프록시, PM2 |
+| 인프라 | AWS EC2 (Ubuntu), 자체 VPC `80.80.0.0/16`, Nginx 리버스 프록시, PM2 |
 
 ## 아키텍처
 
 ```
 Internet ─ Internet Gateway ─┐
-┌─ VPC 10.10.0.0/16 ─────────┴──────────────────────┐
-│  Public Subnet 10.10.1.0/24                       │
+┌─ VPC 80.80.0.0/16 ─────────┴──────────────────────┐
+│  Public Subnet 80.80.1.0/24                       │
 │   EC2 ─ Nginx :80 ──▶ Node.js :3000 (PM2)         │
 │          └ WebSocket 업그레이드 프록시              │
 │        └ SQLite (data/game.db)                    │
