@@ -6,3 +6,4 @@ data/
 app.tgz
 *.log
 public/lab/compare.html
+submission/
