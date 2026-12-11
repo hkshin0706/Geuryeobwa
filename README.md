@@ -59,7 +59,7 @@ AWS 설정 없이 실행하면 DB는 SQLite(`data/game.db`), 그림 저장은 �
 ## 배포
 
 [DEPLOY.md](DEPLOY.md) 참고 — VPC 생성부터 EC2, Nginx, PM2, RDS, S3, CloudFront, Bedrock 설정과 리소스 정리까지 단계별 가이드.
-실제 배포 화면 캡처는 [docs/screenshots](docs/screenshots)에 있습니다.
+실제 배포 화면과 게임 실행 화면 캡처는 [docs/screenshots](docs/screenshots)에 있습니다.
 
 ## 프로젝트 구조
 
@@ -110,7 +110,7 @@ public/
 
 private/admin.html         관리자 대시보드 (인증 후 제공)
 deploy/                    EC2 설치 스크립트, Nginx 설정
-docs/screenshots/          AWS 리소스 실제 배포 화면 캡처
+docs/screenshots/          AWS 리소스 실제 배포 화면, 게임 실행 화면 캡처
 ```
 
 클라이언트 모듈끼리는 `core/store.js`의 이벤트 버스(`on` / `emit`)로 통신합니다.
